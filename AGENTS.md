@@ -312,6 +312,21 @@ include startup, route, timeline, and per-candidate hydration logs.
 
 ## End-To-End Verification
 
+Repository skill: `.agents/skills/flutter-web-e2e-report/SKILL.md`. Use it for
+Flutter web browser verification, working demos, and public evidence reports.
+The human hot-running web target is the release-style `mellon-chat-web` nginx
+container on `127.0.0.1:8081` / `chat.mellon.chat`; do not replace it during an
+isolated agent loop, and update it only with `./deploy/redeploy-web.sh` after the
+isolated gate passes. Use a unique `/tmp/mellon-chat/web-e2e/<run-id>` build,
+container, browser profile, and free port for agent iteration; serialize builds
+that share `.dart_tool` and preserve the debug-log proxy plus COOP/COEP headers.
+
+Verification publication uses
+`report_root=/tmp/mellon-chat/verification-share` and
+`report_base_url=https://verify.mellon.chat`. For remote video, publish only a
+privacy-safe fast-start H.264/yuv420p `demo.mp4` in the run directory and require
+HTTP 200, inline `video/mp4`, byte ranges, and a public HTTP 206 range response.
+
 For requested product changes and releases, definition of done includes an
 autonomous end-to-end verification loop wherever existing access permits. Do
 not make Xavier perform routine test steps: deploy the real target, exercise the

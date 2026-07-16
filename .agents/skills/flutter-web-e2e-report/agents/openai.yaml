@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flutter Web E2E Report"
+  short_description: "Verify Mellon Chat web with evidence reports"
+  default_prompt: "Use $flutter-web-e2e-report to verify this Mellon Chat web change and publish a privacy-safe report."
