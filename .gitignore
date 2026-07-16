@@ -36,7 +36,8 @@ web/Imaging.wasm
 .packages
 .pub-cache/
 .pub/
-/build/
+/build
+/output/
 
 # Ruby/Bundler local installs
 **/.bundle/
