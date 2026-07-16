@@ -18,10 +18,6 @@ extension FileDescriptionExtension on Event {
         body != null &&
         filename != null &&
         body.isNotEmpty) {
-      final formattedBody = content.tryGet<String>('formatted_body');
-      if (formattedBody != null && formattedBody.isNotEmpty) {
-        return formattedBody;
-      }
       return body;
     }
     return null;
