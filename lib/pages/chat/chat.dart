@@ -278,6 +278,7 @@ class ChatController extends State<ChatPageWithRoom>
   late Client sendingClient;
 
   Timeline? timeline;
+  bool _historyRequestInFlight = false;
 
   String? activeThreadId;
 
@@ -411,6 +412,10 @@ class ChatController extends State<ChatPageWithRoom>
   bool get selectMode => selectedEvents.isNotEmpty;
 
   final int _loadHistoryCount = 100;
+  static const int _manualHistoryCount = 10;
+  static const int _manualHistoryMaxRounds = 10;
+
+  bool get historyRequestInFlight => _historyRequestInFlight;
 
   String pendingText = '';
 
@@ -640,9 +645,78 @@ class ChatController extends State<ChatPageWithRoom>
     context.go('/rooms');
   }
 
-  void requestHistory([dynamic _]) async {
+  Future<void> requestHistory([dynamic _]) async {
+    final timeline = this.timeline;
+    if (!mounted ||
+        timeline == null ||
+        _historyRequestInFlight ||
+        timeline.isRequestingHistory ||
+        !timeline.canRequestHistory) {
+      return;
+    }
+    setState(() => _historyRequestInFlight = true);
+    final historyWatch = Stopwatch()..start();
+    final eventsBefore = timeline.events.length;
+    final visibleEventsBefore = _visibleTimelineEventCount() ?? 0;
+    var visibleEvents = visibleEventsBefore;
+    var fetchRounds = 0;
     Logs().v('Requesting history...');
-    await timeline?.requestHistory(historyCount: _loadHistoryCount);
+    _logChatStartup('mellon.chat.history_request_start', {
+      'history_count': _manualHistoryCount,
+      'max_rounds': _manualHistoryMaxRounds,
+      'events_before': eventsBefore,
+      'visible_events_before': visibleEventsBefore,
+    });
+    try {
+      while (fetchRounds < _manualHistoryMaxRounds &&
+          timeline.canRequestHistory &&
+          visibleEvents <= visibleEventsBefore) {
+        fetchRounds++;
+        final roundEventsBefore = timeline.events.length;
+        final roundWatch = Stopwatch()..start();
+        await timeline.requestHistory(historyCount: _manualHistoryCount);
+        visibleEvents = _visibleTimelineEventCount() ?? visibleEvents;
+        final roundEventsAdded = timeline.events.length - roundEventsBefore;
+        _logChatStartup('mellon.chat.history_request_round_done', {
+          'round': fetchRounds,
+          'elapsed_ms': roundWatch.elapsedMilliseconds,
+          'events_added': roundEventsAdded,
+          'visible_events': visibleEvents,
+          'visible_events_added': visibleEvents - visibleEventsBefore,
+          'can_request_history': timeline.canRequestHistory,
+        });
+        if (roundEventsAdded <= 0 || visibleEvents > visibleEventsBefore) {
+          break;
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
+      _logChatStartup('mellon.chat.history_request_done', {
+        'elapsed_ms': historyWatch.elapsedMilliseconds,
+        'history_count': _manualHistoryCount,
+        'fetch_rounds': fetchRounds,
+        'events_before': eventsBefore,
+        'events_added': timeline.events.length - eventsBefore,
+        'visible_events_before': visibleEventsBefore,
+        'visible_events_added': visibleEvents - visibleEventsBefore,
+        'stopped_at_round_limit':
+            fetchRounds == _manualHistoryMaxRounds &&
+            visibleEvents <= visibleEventsBefore,
+      });
+    } catch (error, stackTrace) {
+      Logs().w('Unable to request history', error, stackTrace);
+      _logChatStartup('mellon.chat.history_request_error', {
+        'elapsed_ms': historyWatch.elapsedMilliseconds,
+        'history_count': _manualHistoryCount,
+        'error': error.toString(),
+      });
+      rethrow;
+    } finally {
+      if (mounted) {
+        setState(() => _historyRequestInFlight = false);
+      } else {
+        _historyRequestInFlight = false;
+      }
+    }
   }
 
   void requestFuture() async {
@@ -2347,7 +2421,7 @@ class ChatController extends State<ChatPageWithRoom>
         }
       }
 
-      // If the initial timeline has no visible events (e.g. flooded with
+      // If a scoped timeline has no visible events (e.g. flooded with
       // edit-stream updates), auto-fetch history until at least one
       // visible event appears. Caps at 5 rounds to avoid infinite loops.
       var activeTimeline = timeline;
@@ -2355,8 +2429,17 @@ class ChatController extends State<ChatPageWithRoom>
       var visibleEvents = activeTimeline.events.filterByVisibleInGui(
         threadId: activeThreadId,
       );
+      final shouldAutofetchVisibleEvents =
+          activeThreadId != null || initialEventContextId != null;
+      if (!shouldAutofetchVisibleEvents && visibleEvents.isEmpty) {
+        logStep('mellon.chat_startup.history_autofetch_skip', {
+          'reason': 'main_timeline_without_event_context',
+          'loaded_events': activeTimeline.events.length,
+        });
+      }
       var fetchRounds = 0;
-      while (visibleEvents.isEmpty &&
+      while (shouldAutofetchVisibleEvents &&
+          visibleEvents.isEmpty &&
           fetchRounds < 5 &&
           activeTimeline.canRequestHistory) {
         logStep('mellon.chat_startup.history_autofetch_start', {

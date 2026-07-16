@@ -114,28 +114,20 @@ class ChatEventList extends StatelessWidget {
                   !timeline.canRequestHistory) {
                 return const SizedBox.shrink();
               }
-              return Builder(
-                builder: (context) {
-                  final visibleIndex = timeline.events.lastIndexWhere(
-                    (event) => !event.isCollapsedState && event.isVisibleInGui,
-                  );
-                  if (visibleIndex > timeline.events.length - 50) {
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      controller.requestHistory,
-                    );
-                  }
-                  return Center(
-                    child: TextButton.icon(
-                      onPressed: timeline.isRequestingHistory
-                          ? null
-                          : controller.requestHistory,
-                      icon: timeline.isRequestingHistory
-                          ? CircularProgressIndicator.adaptive(strokeWidth: 2)
-                          : const Icon(Icons.arrow_upward_outlined),
-                      label: Text(L10n.of(context).loadMore),
-                    ),
-                  );
-                },
+              return Center(
+                child: TextButton.icon(
+                  onPressed:
+                      controller.historyRequestInFlight ||
+                          timeline.isRequestingHistory
+                      ? null
+                      : controller.requestHistory,
+                  icon:
+                      controller.historyRequestInFlight ||
+                          timeline.isRequestingHistory
+                      ? CircularProgressIndicator.adaptive(strokeWidth: 2)
+                      : const Icon(Icons.arrow_upward_outlined),
+                  label: Text(L10n.of(context).loadMore),
+                ),
               );
             }
             i--;

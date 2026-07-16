@@ -16,6 +16,9 @@ class DevLogSink {
   };
   static const _alwaysEmitEvents = {
     'mellon.startup.build_info',
+    'mellon.chat.history_request_start',
+    'mellon.chat.history_request_round_done',
+    'mellon.chat.history_request_done',
     'mellon.chat.send_text',
     'mellon.subchat.create_root_sent',
     'mellon.subchat.enter',

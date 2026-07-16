@@ -615,6 +615,7 @@ Future<List<AgentSubchat>> fetchServerAgentSubchats(
   for (var page = 0; page < maxPages; page++) {
     final response = await room.client.getThreadRoots(
       room.id,
+      include: Include.all,
       limit: pageLimit,
       from: nextBatch,
     );
