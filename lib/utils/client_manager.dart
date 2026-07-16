@@ -55,9 +55,17 @@ abstract class ClientManager {
                   );
                 },
               )
-              .then((_) => Logs().i('[DEBUG-INIT] Client ${client.clientName} initialized. logged=${client.isLogged()} homeserver=${client.homeserver}'))
+              .then(
+                (_) => Logs().i(
+                  '[DEBUG-INIT] Client ${client.clientName} initialized. logged=${client.isLogged()} homeserver=${client.homeserver}',
+                ),
+              )
               .catchError(
-                (e, s) => Logs().e('[DEBUG-INIT] Unable to initialize client ${client.clientName}: $e', e, s),
+                (e, s) => Logs().e(
+                  '[DEBUG-INIT] Unable to initialize client ${client.clientName}: $e',
+                  e,
+                  s,
+                ),
               ),
         ),
       );
@@ -164,7 +172,11 @@ abstract class ClientManager {
     await flutterLocalNotificationsPlugin.initialize(
       const InitializationSettings(
         android: AndroidInitializationSettings('notifications_icon'),
-        iOS: DarwinInitializationSettings(),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
     );
 

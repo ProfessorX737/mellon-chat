@@ -114,7 +114,17 @@ class BackgroundPush {
       await _flutterLocalNotificationsPlugin.initialize(
         const InitializationSettings(
           android: AndroidInitializationSettings('notifications_icon'),
-          iOS: DarwinInitializationSettings(),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: !bool.fromEnvironment(
+              'E2E_DISABLE_NOTIFICATION_PERMISSION',
+            ),
+            requestBadgePermission: !bool.fromEnvironment(
+              'E2E_DISABLE_NOTIFICATION_PERMISSION',
+            ),
+            requestSoundPermission: !bool.fromEnvironment(
+              'E2E_DISABLE_NOTIFICATION_PERMISSION',
+            ),
+          ),
         ),
         onDidReceiveNotificationResponse: (response) => notificationTap(
           response,
@@ -174,6 +184,9 @@ class BackgroundPush {
 
     // Workaround for app icon badge not updating
     if (Platform.isIOS) {
+      if (const bool.fromEnvironment('E2E_DISABLE_NOTIFICATION_PERMISSION')) {
+        return;
+      }
       final unreadCount = client.rooms
           .where((room) => room.isUnreadOrInvited && room.id != roomId)
           .length;

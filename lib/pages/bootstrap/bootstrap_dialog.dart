@@ -118,13 +118,24 @@ class BootstrapDialogState extends State<BootstrapDialog> {
       await client.onSyncStatus.stream.first;
     }
     await client.updateUserDeviceKeys();
+    if (!mounted) return;
     _wipe = wipe;
     titleText = null;
     _recoveryKeyStored = false;
-    bootstrap = client.encryption!.bootstrap(onUpdate: (_) => setState(() {}));
+    bootstrap = client.encryption!.bootstrap(
+      onUpdate: (_) {
+        if (mounted) setState(() {});
+      },
+    );
     final key = await const FlutterSecureStorage().read(key: _secureStorageKey);
-    if (key == null) return;
+    if (!mounted || key == null) return;
     _recoveryKeyTextEditingController.text = key;
+  }
+
+  @override
+  void dispose() {
+    _recoveryKeyTextEditingController.dispose();
+    super.dispose();
   }
 
   @override

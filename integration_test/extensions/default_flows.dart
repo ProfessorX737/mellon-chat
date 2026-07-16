@@ -2,6 +2,8 @@ import 'dart:developer';
 
 import 'package:fluffychat/pages/chat_list/chat_list_body.dart';
 import 'package:fluffychat/pages/intro/intro_page.dart';
+import 'package:fluffychat/pages/login/login_view.dart';
+import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,44 +16,19 @@ extension DefaultFlowExtensions on WidgetTester {
 
     await tester.pumpAndSettle();
 
-    await tester.waitFor(find.text('Let\'s start'));
+    await tester.waitFor(find.byType(IntroPage));
+    await tester.tap(find.text('Sign in'));
+    await tester.waitFor(find.byType(SignInPage));
 
-    expect(find.text('Let\'s start'), findsOneWidget);
-
-    final input = find.byType(TextField);
-
-    expect(input, findsOneWidget);
-
-    // getting the placeholder in place
-    await tester.tap(find.byIcon(Icons.search));
+    final homeserverInput = find.byType(TextField);
+    expect(homeserverInput, findsOneWidget);
+    await tester.enterText(homeserverInput, homeserver);
     await tester.pumpAndSettle();
-    await tester.enterText(input, homeserver);
+    await tester.waitFor(find.text(homeserver));
+    await tester.tap(find.text(homeserver).first);
     await tester.pumpAndSettle();
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    // in case registration is allowed
-    // try {
-    await Future.delayed(const Duration(milliseconds: 50));
-
-    await tester.scrollUntilVisible(
-      find.text('Login'),
-      500,
-      scrollable: find.descendant(
-        of: find.byKey(const Key('ConnectPageListView')),
-        matching: find.byType(Scrollable).first,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
-    /*} catch (e) {
-      log('Registration is not allowed. Proceeding with login...');
-    }*/
-    await tester.pumpAndSettle();
-
-    await Future.delayed(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Continue'));
+    await tester.waitFor(find.byType(LoginView));
 
     final inputs = find.byType(TextField);
 
@@ -81,10 +58,24 @@ extension DefaultFlowExtensions on WidgetTester {
       // may fail because of ongoing animation below dialog
     }
 
-    await tester.waitFor(
-      find.byType(ChatListViewBody),
-      skipPumpAndSettle: true,
-    );
+    // A fresh test device may route through encrypted chat backup before the
+    // room list is mounted. Close it and confirm Skip when it appears.
+    final loginEnd = DateTime.now().add(const Duration(seconds: 60));
+    while (find.byType(ChatListViewBody).evaluate().isEmpty) {
+      if (DateTime.now().isAfter(loginEnd)) {
+        throw Exception('Timed out waiting for chat list after login');
+      }
+      if (find.byType(CloseButton).evaluate().isNotEmpty) {
+        await tester.tap(find.byType(CloseButton).first);
+        await tester.pumpAndSettle();
+        final skip = find.maybeUppercaseText('Skip');
+        if (skip.evaluate().isNotEmpty) {
+          await tester.tap(skip);
+          await tester.pumpAndSettle();
+        }
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+    }
   }
 
   /// ensure PushProvider check passes
@@ -130,7 +121,7 @@ extension DefaultFlowExtensions on WidgetTester {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     final tester = this;
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final homeserverPickerFinder = find.byType(IntroPage);
     final chatListFinder = find.byType(ChatListViewBody);
@@ -148,8 +139,7 @@ extension DefaultFlowExtensions on WidgetTester {
         );
       }
 
-      await pumpAndSettle();
-      await Future.delayed(const Duration(milliseconds: 100));
+      await pump(const Duration(milliseconds: 100));
     } while (homeserverPickerFinder.evaluate().isEmpty &&
         chatListFinder.evaluate().isEmpty);
 
