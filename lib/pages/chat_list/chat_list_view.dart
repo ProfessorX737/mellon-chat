@@ -44,7 +44,16 @@ class ChatListView extends StatelessWidget {
               onTap: FocusManager.instance.primaryFocus?.unfocus,
               excludeFromSemantics: true,
               behavior: HitTestBehavior.translucent,
-              child: Scaffold(body: ChatListViewBody(controller)),
+              child: Scaffold(
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLow,
+                body: Semantics(
+                  identifier: 'mellon.sidebar',
+                  container: true,
+                  child: ChatListViewBody(controller),
+                ),
+              ),
             ),
           ),
         ],

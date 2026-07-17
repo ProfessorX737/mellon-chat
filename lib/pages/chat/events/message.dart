@@ -226,9 +226,9 @@ class Message extends StatelessWidget {
             : SwipeDirection.startToEnd,
         onSwipe: (_) => onSwipe(),
         child: Container(
-          constraints: isBot
-              ? null
-              : const BoxConstraints(maxWidth: FluffyThemes.maxTimelineWidth),
+          constraints: const BoxConstraints(
+            maxWidth: FluffyThemes.maxTimelineWidth,
+          ),
           padding: EdgeInsets.only(
             left: 8.0,
             right: 8.0,

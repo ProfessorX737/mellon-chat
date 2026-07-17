@@ -17,7 +17,7 @@ abstract class AppConfig {
   static const String schemePrefix = 'matrix:';
   static const String pushNotificationsChannelId = 'mellonchat_push';
   static const String pushNotificationsAppId = 'chat.mellon.app';
-  static const double borderRadius = 18.0;
+  static const double borderRadius = 12.0;
   static const double columnWidth = 360.0;
 
   static const String website = 'https://mellon.chat';

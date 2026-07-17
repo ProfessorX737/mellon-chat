@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
@@ -116,7 +117,9 @@ class MessageContent extends StatelessWidget {
             if (event.redacted) continue textmessage;
             final maxSize = event.messageType == MessageTypes.Sticker
                 ? 128.0
-                : 256.0;
+                : event.isFromBot
+                ? min(440.0, MediaQuery.sizeOf(context).width * 0.72)
+                : 300.0;
             final w = event.content
                 .tryGetMap<String, Object?>('info')
                 ?.tryGet<int>('w');
@@ -264,7 +267,10 @@ class MessageContent extends StatelessWidget {
                     AppConfig.messageFontSize,
               );
               final messageContent = Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: StreamingGptMarkdown(
                   text: body,
                   isStreaming: isStreaming,
@@ -272,11 +278,24 @@ class MessageContent extends StatelessWidget {
                 ),
               );
 
-              return AIMessageWrapper(
+              final response = AIMessageWrapper(
                 event: event,
                 textStyle: botTextStyle,
                 isStreaming: isStreaming,
                 child: messageContent,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    identifier: 'mellon.message.assistant',
+                    container: true,
+                    child: response,
+                  ),
+                  if (!isStreaming && body.trim().isNotEmpty)
+                    _AssistantResponseActions(text: body),
+                ],
               );
             }
 
@@ -320,10 +339,13 @@ class MessageContent extends StatelessWidget {
               ),
             );
 
-            // Wrap with AI features if this is a bot message
             return AIMessageWrapper(
               event: event,
-              child: messageContent,
+              child: Semantics(
+                identifier: 'mellon.message.user',
+                container: true,
+                child: messageContent,
+              ),
             );
         }
       case PollEventContent.startType:
@@ -376,6 +398,39 @@ class MessageContent extends StatelessWidget {
         );
     }
   }
+}
+
+class _AssistantResponseActions extends StatelessWidget {
+  final String text;
+
+  const _AssistantResponseActions({required this.text});
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(L10n.of(context).copiedToClipboard),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 8, top: 2, bottom: 4),
+    child: Semantics(
+      identifier: 'mellon.message.copy',
+      button: true,
+      child: IconButton(
+        tooltip: L10n.of(context).copyToClipboard,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => _copy(context),
+        icon: const Icon(Icons.content_copy_rounded, size: 17),
+        color: Theme.of(context).colorScheme.outline,
+      ),
+    ),
+  );
 }
 
 class RedactionWidget extends StatelessWidget {

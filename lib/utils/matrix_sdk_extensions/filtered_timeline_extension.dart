@@ -45,6 +45,13 @@ bool _isVisibleInGuiBase(
   String? exceptionEventId,
   String? threadId,
 }) {
+  // Agent subchat roots are durable routing/index records, not user-visible
+  // prompts. Keep them in Matrix while giving a new task a deliberate empty
+  // state instead of rendering the synthetic "New subchat" message.
+  if (event.content[agentSubchatContentKey] != null &&
+      event.eventId != exceptionEventId) {
+    return false;
+  }
   if (threadId != null &&
       event.relationshipType != RelationshipTypes.reaction) {
     if ((event.relationshipType != RelationshipTypes.thread ||
@@ -53,8 +60,6 @@ bool _isVisibleInGuiBase(
       return false;
     }
   } else if (event.relationshipType == RelationshipTypes.thread) {
-    return false;
-  } else if (event.content[agentSubchatContentKey] != null) {
     return false;
   }
   return event.isVisibleInGui || event.eventId == exceptionEventId;

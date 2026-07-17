@@ -40,6 +40,12 @@ class ChatEventList extends StatelessWidget {
     final events = timeline.events.filterByVisibleInGui(
       threadId: controller.activeThreadId,
     );
+    if (events.isEmpty && controller.activeThreadShouldUseAgentSubchatUi) {
+      return _AgentEmptyConversation(
+        controller,
+        canRefresh: timeline.canRequestFuture,
+      );
+    }
     final animateInEventIndex = controller.animateInEventIndex;
 
     // create a map of eventId --> index to greatly improve performance of
@@ -207,6 +213,133 @@ class ChatEventList extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AgentEmptyConversation extends StatelessWidget {
+  final ChatController controller;
+  final bool canRefresh;
+
+  const _AgentEmptyConversation(this.controller, {required this.canRefresh});
+
+  void _useStarter(String text) {
+    controller.sendController
+      ..text = text
+      ..selection = TextSelection.collapsed(offset: text.length);
+    controller.onInputBarChanged(text);
+    controller.inputFocus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      identifier: 'mellon.chat.empty_task',
+      container: true,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: theme.colorScheme.surface,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'What should we work on?',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Describe an outcome, attach a reference, or choose a starting point.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.outline,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    _StarterButton(
+                      icon: Icons.route_outlined,
+                      label: 'Plan a project',
+                      onPressed: () => _useStarter(
+                        'Help me turn this idea into a clear step-by-step plan: ',
+                      ),
+                    ),
+                    _StarterButton(
+                      icon: Icons.travel_explore_rounded,
+                      label: 'Research a topic',
+                      onPressed: () => _useStarter(
+                        'Research this topic and give me a concise, sourced brief: ',
+                      ),
+                    ),
+                    _StarterButton(
+                      icon: Icons.image_outlined,
+                      label: 'Create an image',
+                      onPressed: () =>
+                          _useStarter('Create an image with this direction: '),
+                    ),
+                  ],
+                ),
+                if (canRefresh) ...[
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: controller.refreshActiveThread,
+                    icon: const Icon(Icons.sync_outlined, size: 18),
+                    label: const Text('Refresh thread'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StarterButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const _StarterButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Theme.of(context).colorScheme.onSurface,
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    ),
+    icon: Icon(icon, size: 17),
+    label: Text(label),
+  );
 }
 
 class _ConversationActivityIndicator extends StatelessWidget {

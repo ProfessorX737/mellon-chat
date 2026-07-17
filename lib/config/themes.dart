@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:fluffychat/config/setting_keys.dart';
+
 import 'app_config.dart';
 
 abstract class FluffyThemes {
-  static const double columnWidth = 380.0;
+  /// Desktop workspace sizing. The room list remains wide enough for a task
+  /// title and status while leaving the conversation as the primary surface.
+  static const double columnWidth = 300.0;
 
-  static const double maxTimelineWidth = columnWidth * 2;
+  static const double maxTimelineWidth = 800.0;
 
-  static const double navRailWidth = 80.0;
+  static const double navRailWidth = 64.0;
 
   static bool isColumnModeByWidth(double width) =>
       width > columnWidth * 2 + navRailWidth;
@@ -41,9 +44,50 @@ abstract class FluffyThemes {
     Brightness brightness, [
     Color? seed,
   ]) {
-    final colorScheme = ColorScheme.fromSeed(
+    final generatedScheme = ColorScheme.fromSeed(
       brightness: brightness,
       seedColor: seed ?? Color(AppSettings.colorSchemeSeedInt.value),
+      dynamicSchemeVariant: DynamicSchemeVariant.neutral,
+    );
+    final isDark = brightness == Brightness.dark;
+    final colorScheme = generatedScheme.copyWith(
+      primary: isDark ? const Color(0xFFF4F4F4) : const Color(0xFF202123),
+      onPrimary: isDark ? const Color(0xFF202123) : Colors.white,
+      primaryContainer: isDark
+          ? const Color(0xFF353535)
+          : const Color(0xFFE8E8E8),
+      onPrimaryContainer: isDark
+          ? const Color(0xFFF4F4F4)
+          : const Color(0xFF202123),
+      secondary: isDark ? const Color(0xFFB7B7B7) : const Color(0xFF5F6368),
+      secondaryContainer: isDark
+          ? const Color(0xFF303030)
+          : const Color(0xFFECECEC),
+      onSecondaryContainer: isDark
+          ? const Color(0xFFF2F2F2)
+          : const Color(0xFF202123),
+      tertiary: generatedScheme.primary,
+      surface: isDark ? const Color(0xFF212121) : const Color(0xFFFFFFFF),
+      onSurface: isDark ? const Color(0xFFF2F2F2) : const Color(0xFF202123),
+      surfaceContainerLowest: isDark
+          ? const Color(0xFF171717)
+          : const Color(0xFFFFFFFF),
+      surfaceContainerLow: isDark
+          ? const Color(0xFF1C1C1C)
+          : const Color(0xFFF7F7F8),
+      surfaceContainer: isDark
+          ? const Color(0xFF292929)
+          : const Color(0xFFF0F0F0),
+      surfaceContainerHigh: isDark
+          ? const Color(0xFF303030)
+          : const Color(0xFFECECEC),
+      surfaceContainerHighest: isDark
+          ? const Color(0xFF3A3A3A)
+          : const Color(0xFFE4E4E4),
+      outline: isDark ? const Color(0xFF8E8E8E) : const Color(0xFF6B6B6B),
+      outlineVariant: isDark
+          ? const Color(0xFF3B3B3B)
+          : const Color(0xFFD9D9D9),
     );
     final isColumnMode = FluffyThemes.isColumnMode(context);
     return ThemeData(
@@ -51,9 +95,11 @@ abstract class FluffyThemes {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
+      canvasColor: colorScheme.surface,
       dividerColor: brightness == Brightness.dark
-          ? colorScheme.surfaceContainerHighest
-          : colorScheme.surfaceContainer,
+          ? const Color(0xFF383838)
+          : const Color(0xFFE5E5E5),
       popupMenuTheme: PopupMenuThemeData(
         color: colorScheme.surfaceContainerLow,
         iconColor: colorScheme.onSurface,
@@ -73,28 +119,24 @@ abstract class FluffyThemes {
         selectionHandleColor: colorScheme.secondary,
       ),
       inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         contentPadding: const EdgeInsets.all(12),
       ),
       chipTheme: ChipThemeData(
         showCheckmark: false,
         backgroundColor: colorScheme.surfaceContainer,
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       appBarTheme: AppBarTheme(
-        toolbarHeight: isColumnMode ? 72 : 56,
-        shadowColor: isColumnMode
-            ? colorScheme.surfaceContainer.withAlpha(128)
-            : null,
-        surfaceTintColor: isColumnMode ? colorScheme.surface : null,
-        backgroundColor: isColumnMode ? colorScheme.surface : null,
+        toolbarHeight: isColumnMode ? 64 : 56,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: colorScheme.surface,
         actionsPadding: isColumnMode
-            ? const EdgeInsets.symmetric(horizontal: 16.0)
+            ? const EdgeInsets.symmetric(horizontal: 12.0)
             : null,
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
@@ -115,7 +157,7 @@ abstract class FluffyThemes {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         strokeCap: StrokeCap.round,
-        color: colorScheme.primary,
+        color: colorScheme.tertiary,
         refreshBackgroundColor: colorScheme.primaryContainer,
       ),
       snackBarTheme: isColumnMode
@@ -127,12 +169,27 @@ abstract class FluffyThemes {
           : const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: colorScheme.secondaryContainer,
-          foregroundColor: colorScheme.onSecondaryContainer,
+          backgroundColor: colorScheme.primary,
+          foregroundColor: colorScheme.onPrimary,
           elevation: 0,
-          padding: const EdgeInsets.all(16),
-          textStyle: const TextStyle(fontSize: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(44),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        minTileHeight: 48,
+        titleTextStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       ),
     );
   }
@@ -145,12 +202,12 @@ extension on Brightness {
 
 extension BubbleColorTheme on ThemeData {
   Color get bubbleColor => brightness == Brightness.light
-      ? colorScheme.primary
-      : colorScheme.primaryContainer;
+      ? const Color(0xFFE9E9E9)
+      : const Color(0xFF343434);
 
   Color get onBubbleColor => brightness == Brightness.light
-      ? colorScheme.onPrimary
-      : colorScheme.onPrimaryContainer;
+      ? const Color(0xFF202123)
+      : const Color(0xFFF2F2F2);
 
   Color get secondaryBubbleColor => HSLColor.fromColor(
     brightness == Brightness.light

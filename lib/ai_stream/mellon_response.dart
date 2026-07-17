@@ -179,19 +179,5 @@ bool? _boolFromJson(Object? value) {
 }
 
 int _statusRank(String? status) {
-  switch (status) {
-    case 'complete':
-    case 'completed':
-    case 'final':
-    case 'failed':
-    case 'error':
-    case 'cancelled':
-      return 3;
-    case 'tool':
-      return 2;
-    case 'streaming':
-      return 1;
-    default:
-      return 0;
-  }
+  return aiStreamStatusOrderingRank(status);
 }

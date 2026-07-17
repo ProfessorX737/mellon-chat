@@ -6,6 +6,8 @@ import 'package:badges/badges.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:fluffychat/ai_stream/agent_subchat.dart';
+import 'package:fluffychat/ai_stream/ai_stream_model.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -29,6 +31,34 @@ import 'chat_input_row.dart';
 import 'package:fluffychat/pages/chat/model_picker_pill.dart';
 
 enum _EventContextAction { info, report }
+
+String _agentResponseStatusLabel(AIStreamStatus? status) => switch (status) {
+  AIStreamStatus.queued ||
+  AIStreamStatus.thinking ||
+  AIStreamStatus.streaming ||
+  AIStreamStatus.tool => 'Running',
+  AIStreamStatus.needsInput => 'Needs input',
+  AIStreamStatus.blocked => 'Blocked',
+  AIStreamStatus.failed => 'Failed',
+  AIStreamStatus.cancelled => 'Cancelled',
+  AIStreamStatus.interrupted => 'Interrupted',
+  AIStreamStatus.complete || null => 'Ready',
+};
+
+Color _agentResponseStatusColor(BuildContext context, AIStreamStatus? status) =>
+    switch (status) {
+      AIStreamStatus.queued ||
+      AIStreamStatus.thinking ||
+      AIStreamStatus.streaming ||
+      AIStreamStatus.tool => const Color(0xFF10A37F),
+      AIStreamStatus.needsInput => const Color(0xFFB45309),
+      AIStreamStatus.blocked ||
+      AIStreamStatus.failed ||
+      AIStreamStatus.interrupted => Theme.of(context).colorScheme.error,
+      AIStreamStatus.cancelled ||
+      AIStreamStatus.complete ||
+      null => Theme.of(context).colorScheme.outline,
+    };
 
 class ChatView extends StatelessWidget {
   final ChatController controller;
@@ -152,6 +182,7 @@ class ChatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isAgentRoom = isLikelyAgentRoom(controller.room);
     if (controller.room.membership == Membership.invite) {
       showFutureLoadingDialog(
         context: context,
@@ -209,7 +240,9 @@ class ChatView extends StatelessWidget {
                       : theme.colorScheme.onTertiaryContainer,
                 ),
                 backgroundColor: controller.selectedEvents.isEmpty
-                    ? controller.activeThreadId != null
+                    ? isAgentRoom
+                          ? theme.colorScheme.surface
+                          : controller.activeThreadId != null
                           ? theme.colorScheme.secondaryContainer
                           : null
                     : theme.colorScheme.tertiaryContainer,
@@ -240,7 +273,7 @@ class ChatView extends StatelessWidget {
                           child: const Center(child: BackButton()),
                         ),
                       ),
-                titleSpacing: FluffyThemes.isColumnMode(context) ? 24 : 0,
+                titleSpacing: FluffyThemes.isColumnMode(context) ? 16 : 0,
                 title: ChatAppBarTitle(controller),
                 actions: _appBarActions(context),
                 bottom: PreferredSize(
@@ -357,85 +390,203 @@ class ChatView extends StatelessWidget {
                           else if (controller.room.canSendDefaultMessages &&
                               controller.room.membership == Membership.join)
                             Container(
-                              margin: EdgeInsets.all(bottomSheetPadding),
+                              margin: EdgeInsets.fromLTRB(
+                                bottomSheetPadding,
+                                8,
+                                bottomSheetPadding,
+                                bottomSheetPadding,
+                              ),
                               constraints: const BoxConstraints(
                                 maxWidth: FluffyThemes.maxTimelineWidth,
                               ),
                               alignment: Alignment.center,
-                              child: Material(
-                                clipBehavior: Clip.hardEdge,
-                                color: controller.selectedEvents.isNotEmpty
-                                    ? theme.colorScheme.tertiaryContainer
-                                    : theme.colorScheme.surfaceContainerHigh,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(24),
-                                ),
-                                child: controller.room.isAbandonedDMRoom == true
-                                    ? Row(
-                                        mainAxisAlignment: .spaceEvenly,
-                                        children: [
-                                          TextButton.icon(
-                                            style: TextButton.styleFrom(
-                                              padding: const EdgeInsets.all(16),
-                                              foregroundColor:
-                                                  theme.colorScheme.error,
-                                            ),
-                                            icon: const Icon(
-                                              Icons.archive_outlined,
-                                            ),
-                                            onPressed: controller.leaveChat,
-                                            label: Text(L10n.of(context).leave),
-                                          ),
-                                          TextButton.icon(
-                                            style: TextButton.styleFrom(
-                                              padding: const EdgeInsets.all(16),
-                                            ),
-                                            icon: const Icon(
-                                              Icons.forum_outlined,
-                                            ),
-                                            onPressed: controller.recreateChat,
-                                            label: Text(
-                                              L10n.of(context).reopenChat,
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          ReplyDisplay(controller),
-                                          ChatInputRow(controller),
-                                          if (controller
-                                                      .currentModelSelection !=
-                                                  null ||
-                                              controller.isFetchingCatalog ||
-                                              controller.isChangingModel)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 12,
-                                                    vertical: 2,
+                              child: Semantics(
+                                identifier: 'mellon.chat.composer',
+                                container: true,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: controller.selectedEvents.isNotEmpty
+                                        ? theme.colorScheme.tertiaryContainer
+                                        : theme.colorScheme.surface,
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(
+                                      color: theme.colorScheme.outlineVariant,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? 0.22
+                                              : 0.08,
+                                        ),
+                                        blurRadius: 18,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Material(
+                                    clipBehavior: Clip.hardEdge,
+                                    color: Colors.transparent,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(22),
+                                    ),
+                                    child:
+                                        controller.room.isAbandonedDMRoom ==
+                                            true
+                                        ? Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceEvenly,
+                                            children: [
+                                              TextButton.icon(
+                                                style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets.all(
+                                                    16,
                                                   ),
-                                              child: Row(
-                                                children: [
-                                                  ModelPickerPill(
-                                                    currentSelection: controller
-                                                        .currentModelSelection,
-                                                    onTap: controller
-                                                        .openModelPicker,
-                                                    isLoading:
+                                                  foregroundColor:
+                                                      theme.colorScheme.error,
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.archive_outlined,
+                                                ),
+                                                onPressed: controller.leaveChat,
+                                                label: Text(
+                                                  L10n.of(context).leave,
+                                                ),
+                                              ),
+                                              TextButton.icon(
+                                                style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets.all(
+                                                    16,
+                                                  ),
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.forum_outlined,
+                                                ),
+                                                onPressed:
+                                                    controller.recreateChat,
+                                                label: Text(
+                                                  L10n.of(context).reopenChat,
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              ReplyDisplay(controller),
+                                              ChatInputRow(controller),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      12,
+                                                      0,
+                                                      12,
+                                                      8,
+                                                    ),
+                                                child: Row(
+                                                  children: [
+                                                    if (controller
+                                                                .currentModelSelection !=
+                                                            null ||
                                                         controller
                                                             .isFetchingCatalog ||
                                                         controller
-                                                            .isChangingModel,
-                                                  ),
-                                                  const Spacer(),
-                                                ],
+                                                            .isChangingModel)
+                                                      Semantics(
+                                                        identifier:
+                                                            'mellon.chat.model_picker',
+                                                        child: ModelPickerPill(
+                                                          currentSelection:
+                                                              controller
+                                                                  .currentModelSelection,
+                                                          onTap: controller
+                                                              .openModelPicker,
+                                                          isLoading:
+                                                              controller
+                                                                  .isFetchingCatalog ||
+                                                              controller
+                                                                  .isChangingModel,
+                                                        ),
+                                                      )
+                                                    else if (isAgentRoom)
+                                                      Text(
+                                                        'Agent workspace',
+                                                        style: theme
+                                                            .textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                              color: theme
+                                                                  .colorScheme
+                                                                  .outline,
+                                                            ),
+                                                      ),
+                                                    const Spacer(),
+                                                    if (isAgentRoom)
+                                                      ValueListenableBuilder<
+                                                        AIStreamStatus?
+                                                      >(
+                                                        valueListenable: controller
+                                                            .botStatusListenable,
+                                                        builder: (context, status, _) {
+                                                          final statusLabel =
+                                                              _agentResponseStatusLabel(
+                                                                status,
+                                                              );
+                                                          return Semantics(
+                                                            identifier:
+                                                                'mellon.response.status',
+                                                            liveRegion: true,
+                                                            label:
+                                                                'Agent status: $statusLabel',
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Container(
+                                                                  width: 6,
+                                                                  height: 6,
+                                                                  decoration: BoxDecoration(
+                                                                    color: _agentResponseStatusColor(
+                                                                      context,
+                                                                      status,
+                                                                    ),
+                                                                    shape: BoxShape
+                                                                        .circle,
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 6,
+                                                                ),
+                                                                Text(
+                                                                  statusLabel,
+                                                                  style: theme
+                                                                      .textTheme
+                                                                      .labelSmall
+                                                                      ?.copyWith(
+                                                                        color: _agentResponseStatusColor(
+                                                                          context,
+                                                                          status,
+                                                                        ),
+                                                                        fontWeight:
+                                                                            FontWeight.w500,
+                                                                      ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          );
+                                                        },
+                                                      ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                          ChatEmojiPicker(controller),
-                                        ],
-                                      ),
+                                              ChatEmojiPicker(controller),
+                                            ],
+                                          ),
+                                  ),
+                                ),
                               ),
                             ),
                         ],

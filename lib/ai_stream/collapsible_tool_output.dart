@@ -72,43 +72,54 @@ class _CollapsibleToolOutputState extends State<CollapsibleToolOutput>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header row — minimal, no box, clickable only on text area
-          GestureDetector(
-            onTap: _hasOutput
-                ? () => setState(() => _isExpanded = !_isExpanded)
-                : null,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    getToolIcon(widget.tool.name),
-                    size: 14,
-                    color: mutedColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      widget.tool.shortDescription,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
-                        color: mutedColor,
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+          Semantics(
+            identifier: widget.tool.id == null
+                ? 'mellon.tool.toggle'
+                : 'mellon.tool.${widget.tool.id}',
+            button: _hasOutput,
+            expanded: _hasOutput ? _isExpanded : null,
+            label: widget.tool.shortDescription,
+            child: InkWell(
+              onTap: _hasOutput
+                  ? () => setState(() => _isExpanded = !_isExpanded)
+                  : null,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      getToolIcon(widget.tool.name),
+                      size: 14,
+                      color: mutedColor,
                     ),
-                  ),
-                  // Chevron directly next to text, only when there's output
-                  if (_hasOutput)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2),
-                      child: Icon(
-                        _isExpanded ? Icons.expand_less : Icons.expand_more,
-                        size: 16,
-                        color: mutedColor,
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        widget.tool.shortDescription,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                          color: mutedColor,
+                          fontSize: 12,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                ],
+                    // Chevron directly next to text, only when there's output
+                    if (_hasOutput)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: Icon(
+                          _isExpanded ? Icons.expand_less : Icons.expand_more,
+                          size: 16,
+                          color: mutedColor,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -129,6 +140,7 @@ class _CollapsibleToolOutputState extends State<CollapsibleToolOutput>
 
   Widget _buildContent(ThemeData theme, ColorScheme colorScheme) {
     final output = widget.tool.output!;
+    final displayOutput = sanitizeToolDisplayText(output);
     final maxHeight = widget.tool.maxHeight?.toDouble() ?? 200.0;
 
     return Column(
@@ -144,7 +156,7 @@ class _CollapsibleToolOutputState extends State<CollapsibleToolOutput>
               bottom: 4,
             ),
             child: SelectableText(
-              output,
+              displayOutput,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFamily: 'monospace',
                 color: colorScheme.onSurface.withValues(alpha: 0.7),
@@ -201,34 +213,39 @@ class PendingToolIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accentColor = theme.colorScheme.primary.withValues(alpha: 0.7);
+    const accentColor = Color(0xFF10A37F);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.5,
-              color: accentColor,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              _activeDescription,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFamily: 'monospace',
+    return Semantics(
+      identifier: 'mellon.tool.running',
+      liveRegion: true,
+      label: _activeDescription,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.5,
                 color: accentColor,
-                fontWeight: FontWeight.w500,
-                fontSize: 12,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                _activeDescription,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
+                  color: accentColor,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 12,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

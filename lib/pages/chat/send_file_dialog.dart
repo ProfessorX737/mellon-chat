@@ -8,6 +8,7 @@ import 'package:mime/mime.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
+import 'package:fluffychat/utils/dev_log_sink.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -46,6 +47,9 @@ class SendFileDialogState extends State<SendFileDialog> {
   Future<void> _send() async {
     final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
     final l10n = L10n.of(context);
+    var retryAttempted = false;
+    String? currentMimeType;
+    int? currentByteLength;
 
     try {
       if (!widget.room.otherPartyCanReceiveMessages) {
@@ -57,10 +61,14 @@ class SendFileDialogState extends State<SendFileDialog> {
       final maxUploadSize = clientConfig.mUploadSize ?? 100 * 1000 * 1000;
 
       for (final xfile in widget.files) {
+        currentMimeType = null;
+        currentByteLength = null;
         final MatrixFile file;
         MatrixImageFile? thumbnail;
         final length = await xfile.length();
         final mimeType = xfile.mimeType ?? lookupMimeType(xfile.path);
+        currentMimeType = mimeType;
+        currentByteLength = length;
 
         // Generate video thumbnail
         if (PlatformInfos.isMobile &&
@@ -93,6 +101,7 @@ class SendFileDialogState extends State<SendFileDialog> {
         if (file.bytes.length > maxUploadSize) {
           throw FileTooBigMatrixException(length, maxUploadSize);
         }
+        currentByteLength = file.bytes.length;
 
         if (widget.files.length > 1) {
           scaffoldMessenger.showLoadingSnackBar(
@@ -106,7 +115,15 @@ class SendFileDialogState extends State<SendFileDialog> {
         final label = _labelTextController.text.trim();
 
         try {
-          await widget.room.sendFileEvent(
+          DevLogSink.event('mellon.media.upload_start', {
+            'source_kind': 'file_dialog',
+            'threaded': widget.threadRootEventId != null,
+            'has_thread_last_event': widget.threadLastEventId != null,
+            'mime_type': file.mimeType,
+            'byte_length': file.bytes.length,
+            'retried': false,
+          });
+          final eventId = await widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
             shrinkImageMaxDimension: compress ? 1600 : null,
@@ -114,11 +131,20 @@ class SendFileDialogState extends State<SendFileDialog> {
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
           );
+          DevLogSink.event('mellon.media.upload_ack', {
+            'source_kind': 'file_dialog',
+            'threaded': widget.threadRootEventId != null,
+            'mime_type': file.mimeType,
+            'byte_length': file.bytes.length,
+            'event_created': eventId != null,
+            'retried': false,
+          });
         } on MatrixException catch (e) {
           final retryAfterMs = e.retryAfterMs;
           if (e.error != MatrixError.M_LIMIT_EXCEEDED || retryAfterMs == null) {
             rethrow;
           }
+          retryAttempted = true;
           final retryAfterDuration = Duration(
             milliseconds: retryAfterMs + 1000,
           );
@@ -134,16 +160,34 @@ class SendFileDialogState extends State<SendFileDialog> {
 
           scaffoldMessenger.showLoadingSnackBar(l10n.sendingAttachment);
 
-          await widget.room.sendFileEvent(
+          final eventId = await widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
             shrinkImageMaxDimension: compress ? 1600 : null,
             extraContent: label.isEmpty ? null : {'body': label},
+            threadRootEventId: widget.threadRootEventId,
+            threadLastEventId: widget.threadLastEventId,
           );
+          DevLogSink.event('mellon.media.upload_ack', {
+            'source_kind': 'file_dialog',
+            'threaded': widget.threadRootEventId != null,
+            'mime_type': file.mimeType,
+            'byte_length': file.bytes.length,
+            'event_created': eventId != null,
+            'retried': true,
+          });
         }
       }
       scaffoldMessenger.clearSnackBars();
     } catch (e) {
+      DevLogSink.event('mellon.media.upload_error', {
+        'source_kind': 'file_dialog',
+        'threaded': widget.threadRootEventId != null,
+        'mime_type': currentMimeType,
+        'byte_length': currentByteLength,
+        'retried': retryAttempted,
+        'error_type': e.runtimeType.toString(),
+      });
       scaffoldMessenger.clearSnackBars();
       final theme = Theme.of(context);
       scaffoldMessenger.showSnackBar(

@@ -420,6 +420,7 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
           activeChat: widget.activeChat && widget.activeThreadId == null,
           suppressTypingText: isLikelyAgentRoom(widget.room),
           trailing: parentTrailing,
+          separateTrailingSemantics: true,
         ),
         FutureBuilder(
           future: _loadTimelineFuture,
@@ -469,14 +470,23 @@ class _NewAgentSubchatButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return IconButton(
-      tooltip: 'New subchat',
-      iconSize: 20,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-      color: theme.colorScheme.primary,
-      onPressed: onPressed,
-      icon: const AgentSubchatIcon(),
+    return Semantics(
+      identifier: 'mellon.sidebar.new_task',
+      container: true,
+      excludeSemantics: true,
+      button: true,
+      enabled: true,
+      label: 'New task',
+      onTap: onPressed,
+      child: IconButton(
+        tooltip: 'New task',
+        iconSize: 18,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        color: theme.colorScheme.onSurface,
+        onPressed: onPressed,
+        icon: const AgentSubchatIcon(),
+      ),
     );
   }
 }
@@ -503,120 +513,160 @@ class _AgentSubchatListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final backgroundColor = active
-        ? theme.colorScheme.secondaryContainer
-        : null;
+    final backgroundColor = active ? theme.colorScheme.surfaceContainer : null;
     final previewColor = active
         ? theme.colorScheme.onSecondaryContainer
         : theme.colorScheme.outline;
+    final runningTextColor = theme.brightness == Brightness.dark
+        ? const Color(0xFF54D6B6)
+        : const Color(0xFF08765D);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-      child: Material(
-        borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-        clipBehavior: Clip.hardEdge,
-        color: backgroundColor,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: 52,
-              right: 4,
-              top: 6,
-              bottom: 6,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.forum_outlined,
-                  size: 18,
-                  color: active
-                      ? theme.colorScheme.onSecondaryContainer
-                      : theme.colorScheme.outline,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
+    return Semantics(
+      identifier: 'mellon.sidebar.conversation.${subchat.threadRootEventId}',
+      container: true,
+      explicitChildNodes: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        child: Material(
+          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+          clipBehavior: Clip.hardEdge,
+          color: backgroundColor,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  selected: active,
+                  button: true,
+                  enabled: true,
+                  label: isRunning
+                      ? '${subchat.title}, running'
+                      : subchat.title,
+                  onTap: onTap,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        left: 12,
+                        right: 4,
+                        top: 8,
+                        bottom: 8,
+                      ),
+                      child: Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              subchat.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: active ? FontWeight.w600 : null,
-                              ),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? theme.colorScheme.surface
+                                  : theme.colorScheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 15,
+                              color: active
+                                  ? theme.colorScheme.onSurface
+                                  : theme.colorScheme.outline,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            subchat.updatedAt.localizedTimeShort(context),
-                            style: TextStyle(fontSize: 11, color: previewColor),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        subchat.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: active
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      subchat.updatedAt.localizedTimeShort(
+                                        context,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: previewColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  children: [
+                                    if (isRunning) ...[
+                                      const _AgentRunningIndicator(size: 12),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Running',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: runningTextColor,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        subchat.preview,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: previewColor,
+                                        ),
+                                      ),
+                                    ),
+                                    if (subchat.replyCount > 0) ...[
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        Icons.reply_outlined,
+                                        size: 14,
+                                        color: previewColor,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        subchat.replyCount.toString(),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: previewColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                      Row(
-                        children: [
-                          if (isRunning) ...[
-                            const _AgentRunningIndicator(size: 12),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Thinking...',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: Text(
-                              subchat.preview,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: previewColor,
-                              ),
-                            ),
-                          ),
-                          if (subchat.replyCount > 0) ...[
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.reply_outlined,
-                              size: 14,
-                              color: previewColor,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              subchat.replyCount.toString(),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: previewColor,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                _AgentSubchatMenuButton(
-                  color: active
-                      ? theme.colorScheme.onSecondaryContainer
-                      : theme.colorScheme.onSurfaceVariant,
-                  onRename: onRename,
-                  onMigrate: onMigrate,
-                  onArchive: onArchive,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              _AgentSubchatMenuButton(
+                color: active
+                    ? theme.colorScheme.onSecondaryContainer
+                    : theme.colorScheme.onSurfaceVariant,
+                onRename: onRename,
+                onMigrate: onMigrate,
+                onArchive: onArchive,
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
         ),
       ),
@@ -658,7 +708,7 @@ class _AgentSubchatMenuButton extends StatelessWidget {
       ),
     ],
     builder: (context, controller, child) => SizedBox.square(
-      dimension: 32,
+      dimension: 44,
       child: IconButton(
         tooltip: 'Subchat options',
         padding: EdgeInsets.zero,
@@ -683,7 +733,7 @@ class _AgentRunningIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
+    const color = Color(0xFF10A37F);
     return Tooltip(
       message: 'Agent is thinking',
       child: SizedBox.square(

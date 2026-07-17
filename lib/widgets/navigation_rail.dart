@@ -36,6 +36,7 @@ class SpacesNavigationRail extends StatelessWidget {
         ? FluffyThemes.navRailWidth
         : FluffyThemes.navRailWidth * 0.75;
     return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         child: StreamBuilder(
           key: ValueKey(client.userID.toString()),
@@ -53,7 +54,7 @@ class SpacesNavigationRail extends StatelessWidget {
                 children: [
                   if (leading != null)
                     SizedBox(
-                      height: 72,
+                      height: 64,
                       width: railWidth,
                       child: Center(
                         child: SizedBox.square(dimension: 48, child: leading!),

@@ -153,11 +153,11 @@ class ChatListViewBody extends StatelessWidget {
                     ),
                   if (client.rooms.isNotEmpty && !controller.isSearchMode)
                     SizedBox(
-                      height: 64,
+                      height: 52,
                       child: ListView(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12.0,
-                          vertical: 12.0,
+                          vertical: 8.0,
                         ),
                         shrinkWrap: true,
                         scrollDirection: Axis.horizontal,
@@ -181,6 +181,7 @@ class ChatListViewBody extends StatelessWidget {
                                       horizontal: 4.0,
                                     ),
                                     child: FilterChip(
+                                      visualDensity: VisualDensity.compact,
                                       selected:
                                           filter == controller.activeFilter,
                                       onSelected: (_) =>
@@ -192,6 +193,30 @@ class ChatListViewBody extends StatelessWidget {
                                   ),
                                 )
                                 .toList(),
+                      ),
+                    ),
+                  if (client.prevBatch != null &&
+                      rooms.isNotEmpty &&
+                      !controller.isSearchMode)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Conversations',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.outline,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${rooms.length}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.outline,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   if (controller.isSearchMode)

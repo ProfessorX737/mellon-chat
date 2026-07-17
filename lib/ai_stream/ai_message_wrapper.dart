@@ -67,6 +67,8 @@ class AIMessageWrapper extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: AiTodoList(todos: aiStream.todos!),
           ),
+        if (aiStream != null && _shouldShowTerminalNotice(aiStream.status))
+          _TerminalRunNotice(status: aiStream.status),
         child,
       ],
     );
@@ -84,8 +86,11 @@ class AIMessageWrapper extends StatelessWidget {
 
     // Sort tools by textPosition (nulls go to the end)
     final sorted = [...tools]
-      ..sort((a, b) =>
-          (a.textPosition ?? text.length).compareTo(b.textPosition ?? text.length));
+      ..sort(
+        (a, b) => (a.textPosition ?? text.length).compareTo(
+          b.textPosition ?? text.length,
+        ),
+      );
 
     // Group tools that share the same position
     final groups = <int, List<CompletedTool>>{};
@@ -97,7 +102,7 @@ class AIMessageWrapper extends StatelessWidget {
     // Build interleaved widgets
     final positions = groups.keys.toList()..sort();
     final widgets = <Widget>[];
-    int lastPos = 0;
+    var lastPos = 0;
 
     for (final pos in positions) {
       final clampedPos = pos.clamp(0, text.length);
@@ -123,7 +128,10 @@ class AIMessageWrapper extends StatelessWidget {
       widgets.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 4, top: 4),
-          child: CompletedToolsList(tools: groups[pos]!, isStreaming: isStreaming),
+          child: CompletedToolsList(
+            tools: groups[pos]!,
+            isStreaming: isStreaming,
+          ),
         ),
       );
 
@@ -171,10 +179,97 @@ class AIMessageWrapper extends StatelessWidget {
       );
     }
 
+    if (_shouldShowTerminalNotice(aiStream.status)) {
+      widgets.add(_TerminalRunNotice(status: aiStream.status));
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: widgets,
+    );
+  }
+}
+
+bool _shouldShowTerminalNotice(AIStreamStatus status) =>
+    status == AIStreamStatus.needsInput ||
+    status == AIStreamStatus.blocked ||
+    status == AIStreamStatus.failed ||
+    status == AIStreamStatus.cancelled ||
+    status == AIStreamStatus.interrupted;
+
+class _TerminalRunNotice extends StatelessWidget {
+  final AIStreamStatus status;
+
+  const _TerminalRunNotice({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    late final IconData icon;
+    late final String label;
+    late final Color color;
+    switch (status) {
+      case AIStreamStatus.needsInput:
+        icon = Icons.help_outline_rounded;
+        label = 'Agent needs your input';
+        color = theme.brightness == Brightness.dark
+            ? const Color(0xFFFFB86B)
+            : const Color(0xFF8A4B00);
+      case AIStreamStatus.cancelled:
+        icon = Icons.stop_circle_outlined;
+        label = 'Run cancelled';
+        color = theme.colorScheme.outline;
+      case AIStreamStatus.blocked:
+        icon = Icons.block_rounded;
+        label = 'Agent is blocked';
+        color = theme.colorScheme.error;
+      case AIStreamStatus.failed:
+        icon = Icons.error_outline_rounded;
+        label = 'Run failed';
+        color = theme.colorScheme.error;
+      case AIStreamStatus.interrupted:
+        icon = Icons.error_outline_rounded;
+        label = 'Run interrupted';
+        color = theme.colorScheme.error;
+      case AIStreamStatus.queued ||
+          AIStreamStatus.thinking ||
+          AIStreamStatus.streaming ||
+          AIStreamStatus.tool ||
+          AIStreamStatus.complete:
+        icon = Icons.info_outline_rounded;
+        label = 'Run updated';
+        color = theme.colorScheme.outline;
+    }
+
+    return Semantics(
+      identifier: 'mellon.response.terminal_status',
+      liveRegion: true,
+      label: label,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.24)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

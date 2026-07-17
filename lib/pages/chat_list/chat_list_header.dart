@@ -26,10 +26,10 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
 
     return SliverAppBar(
       floating: true,
-      toolbarHeight: 72,
+      toolbarHeight: 122,
       pinned: FluffyThemes.isColumnMode(context),
       scrolledUnderElevation: 0,
-      backgroundColor: Colors.transparent,
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
       automaticallyImplyLeading: false,
       title: StreamBuilder(
         stream: client.onSyncStatus.stream,
@@ -46,98 +46,132 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
               client.onSync.value != null &&
               status.status != SyncStatus.error &&
               client.prevBatch != null;
-          return TextField(
-            controller: controller.searchController,
-            focusNode: controller.searchFocusNode,
-            textInputAction: TextInputAction.search,
-            onChanged: (text) =>
-                controller.onSearchEnter(text, globalSearch: globalSearch),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: theme.colorScheme.secondaryContainer,
-              border: OutlineInputBorder(
-                borderSide: BorderSide.none,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              contentPadding: EdgeInsets.zero,
-              hintText: hide
-                  ? L10n.of(context).searchChatsRooms
-                  : status.calcLocalizedString(context),
-              hintStyle: TextStyle(
-                color: status.error != null
-                    ? Colors.orange
-                    : theme.colorScheme.onPrimaryContainer,
-                fontWeight: FontWeight.normal,
-              ),
-              prefixIcon: hide
-                  ? controller.isSearchMode
-                        ? IconButton(
-                            tooltip: L10n.of(context).cancel,
-                            icon: const Icon(Icons.close_outlined),
-                            onPressed: controller.cancelSearch,
-                            color: theme.colorScheme.onPrimaryContainer,
-                          )
-                        : IconButton(
-                            onPressed: controller.startSearch,
-                            icon: Icon(
-                              Icons.search_outlined,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          )
-                  : Container(
-                      margin: const EdgeInsets.all(12),
-                      width: 8,
-                      height: 8,
-                      child: Center(
-                        child: CircularProgressIndicator.adaptive(
-                          strokeWidth: 2,
-                          value: status.progress,
-                          valueColor: status.error != null
-                              ? const AlwaysStoppedAnimation<Color>(
-                                  Colors.orange,
-                                )
-                              : null,
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Mellon',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    identifier: 'mellon.sidebar.new_chat',
+                    button: true,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => context.go('/rooms/newprivatechat'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(L10n.of(context).newChat),
                     ),
-              suffixIcon: controller.isSearchMode && globalSearch
-                  ? controller.isSearching
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 10.0,
-                              horizontal: 12,
-                            ),
-                            child: SizedBox.square(
-                              dimension: 24,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Semantics(
+                identifier: 'mellon.sidebar.search',
+                textField: true,
+                child: SizedBox(
+                  height: 42,
+                  child: TextField(
+                    controller: controller.searchController,
+                    focusNode: controller.searchFocusNode,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (text) => controller.onSearchEnter(
+                      text,
+                      globalSearch: globalSearch,
+                    ),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: theme.colorScheme.surfaceContainer,
+                      border: OutlineInputBorder(
+                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      hintText: hide
+                          ? L10n.of(context).searchChatsRooms
+                          : status.calcLocalizedString(context),
+                      hintStyle: TextStyle(
+                        color: status.error != null
+                            ? Colors.orange
+                            : theme.colorScheme.outline,
+                        fontWeight: FontWeight.normal,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: hide
+                          ? controller.isSearchMode
+                                ? IconButton(
+                                    tooltip: L10n.of(context).cancel,
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      size: 19,
+                                    ),
+                                    onPressed: controller.cancelSearch,
+                                  )
+                                : IconButton(
+                                    tooltip: L10n.of(context).search,
+                                    onPressed: controller.startSearch,
+                                    icon: const Icon(
+                                      Icons.search_rounded,
+                                      size: 19,
+                                    ),
+                                  )
+                          : Container(
+                              margin: const EdgeInsets.all(12),
+                              width: 8,
+                              height: 8,
                               child: CircularProgressIndicator.adaptive(
                                 strokeWidth: 2,
+                                value: status.progress,
                               ),
                             ),
-                          )
-                        : TextButton.icon(
-                            onPressed: controller.setServer,
-                            style: TextButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              textStyle: const TextStyle(fontSize: 12),
-                            ),
-                            icon: const Icon(Icons.edit_outlined, size: 16),
-                            label: Text(
-                              controller.searchServer ??
-                                  Matrix.of(context).client.homeserver!.host,
-                              maxLines: 2,
-                            ),
-                          )
-                  : IconButton(
-                      tooltip: L10n.of(context).newChat,
-                      onPressed: () => context.go('/rooms/newprivatechat'),
-                      icon: Icon(
-                        Icons.add_outlined,
-                        color: theme.colorScheme.onPrimaryContainer,
-                      ),
+                      suffixIcon: controller.isSearchMode && globalSearch
+                          ? controller.isSearching
+                                ? const Padding(
+                                    padding: EdgeInsets.all(11),
+                                    child: SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator.adaptive(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                : IconButton(
+                                    tooltip:
+                                        controller.searchServer ??
+                                        Matrix.of(
+                                          context,
+                                        ).client.homeserver!.host,
+                                    onPressed: controller.setServer,
+                                    icon: const Icon(
+                                      Icons.tune_rounded,
+                                      size: 18,
+                                    ),
+                                  )
+                          : null,
                     ),
-            ),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -145,5 +179,5 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(56);
+  Size get preferredSize => const Size.fromHeight(122);
 }

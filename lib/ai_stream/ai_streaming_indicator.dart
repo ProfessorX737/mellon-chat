@@ -51,6 +51,8 @@ class AIStreamingIndicator extends StatelessWidget {
   }
 
   String _getStatusText(AIStreamContent aiStream) {
+    if (aiStream.status == AIStreamStatus.queued) return 'Queued';
+    if (aiStream.status == AIStreamStatus.thinking) return 'Thinking...';
     if (aiStream.isExecutingTool) {
       return aiStream.currentToolActiveDescription ?? 'Executing...';
     }

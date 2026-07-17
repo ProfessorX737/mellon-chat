@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/display_event_extension.dart';
 
 import 'ai_stream_model.dart';
+import 'mellon_response.dart';
 
 const agentSubchatContentKey = 'org.mellonchat.subchat';
 const defaultAgentSubchatTitle = 'New subchat';
@@ -130,6 +131,35 @@ bool _belongsToConversation(Event event, String? threadRootEventId) {
       event.relationshipEventId == threadRootEventId;
 }
 
+bool _isAgentMediaEvent(Event event) =>
+    {EventTypes.Message, EventTypes.Sticker}.contains(event.type) &&
+    {
+      MessageTypes.Image,
+      MessageTypes.Sticker,
+      MessageTypes.Video,
+      MessageTypes.Audio,
+      MessageTypes.File,
+    }.contains(event.messageType);
+
+bool _completedToolMatchesMedia(AIStreamContent stream, Event media) {
+  final completedToolNames = stream.completedTools
+      ?.where((tool) => tool.status == 'completed')
+      .map(
+        (tool) => tool.name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '_'),
+      );
+  if (completedToolNames == null || completedToolNames.isEmpty) return false;
+
+  final matchTokens = switch (media.messageType) {
+    MessageTypes.Image ||
+    MessageTypes.Sticker => const ['image', 'sticker', 'illustration'],
+    MessageTypes.Video => const ['video'],
+    MessageTypes.Audio => const ['audio', 'speech', 'voice'],
+    MessageTypes.File => const ['file', 'document', 'export', 'archive'],
+    _ => const <String>[],
+  };
+  return completedToolNames.any((name) => matchTokens.any(name.contains));
+}
+
 AIStreamContent? aiStreamContentForEvent(Event event, {Timeline? timeline}) {
   final displayEvent = timeline == null
       ? event
@@ -163,6 +193,45 @@ AIStreamContent? activeAiStreamContentForTimeline(
   Timeline timeline, {
   String? threadRootEventId,
   Duration staleAfter = aiStreamActivityStaleAfter,
+}) => aiStreamActivityForTimeline(
+  timeline,
+  threadRootEventId: threadRootEventId,
+  staleAfter: staleAfter,
+).activeContent;
+
+/// The latest run state plus a correlated media delivery that ended a stream.
+///
+/// Keeping the terminating event makes the state transition observable even
+/// when the Matrix event bypasses a narrow timeline-insertion callback.
+class AIStreamActivity {
+  final AIStreamContent? activeContent;
+  final AIStreamStatus? latestStatus;
+  final DateTime? activeUntil;
+  final Event? terminatingMediaEvent;
+  final Event? terminatedStreamEvent;
+  final Duration? mediaQuietPeriod;
+  final bool mediaMatchedResponse;
+  final bool mediaMatchedCompletedTool;
+
+  const AIStreamActivity({
+    this.activeContent,
+    this.latestStatus,
+    this.activeUntil,
+    this.terminatingMediaEvent,
+    this.terminatedStreamEvent,
+    this.mediaQuietPeriod,
+    this.mediaMatchedResponse = false,
+    this.mediaMatchedCompletedTool = false,
+  });
+
+  bool get isRunning => activeContent != null;
+  bool get mediaTerminatedStaleStream => terminatingMediaEvent != null;
+}
+
+AIStreamActivity aiStreamActivityForTimeline(
+  Timeline timeline, {
+  String? threadRootEventId,
+  Duration staleAfter = aiStreamActivityStaleAfter,
 }) {
   final displayEvents =
       timeline.events
@@ -174,31 +243,88 @@ AIStreamContent? activeAiStreamContentForTimeline(
                 }.contains(event.relationshipType) &&
                 _belongsToConversation(event, threadRootEventId),
           )
-          .map((event) => event.getMellonDisplayEvent(timeline))
+          .map(
+            (event) => _isAgentMediaEvent(event)
+                ? event
+                : event.getMellonDisplayEvent(timeline),
+          )
           .toList()
         ..sort((a, b) => b.originServerTs.compareTo(a.originServerTs));
 
+  final newerEvents = <Event>[];
   for (final event in displayEvents) {
     final aiStream = aiStreamContentForEvent(event);
-    if (aiStream == null) continue;
-    if (!aiStream.isStreaming) return null;
+    if (aiStream == null) {
+      newerEvents.add(event);
+      continue;
+    }
+    if (!aiStream.isStreaming) {
+      return AIStreamActivity(latestStatus: aiStream.status);
+    }
 
-    return activeAiStreamContentForEvent(event, staleAfter: staleAfter);
+    final activeContent = activeAiStreamContentForEvent(
+      event,
+      staleAfter: staleAfter,
+    );
+    // A response-correlated artifact, or an artifact backed by a completed
+    // media-producing tool, is terminal even if the bridge missed its final
+    // `complete` edit. Uncorrelated intermediate media must not end the run.
+    final streamResponse = mellonResponseMetaForEvent(event);
+    final terminatingMediaEvent = newerEvents.firstWhereOrNull((candidate) {
+      if (candidate.senderId != event.senderId ||
+          !_isAgentMediaEvent(candidate)) {
+        return false;
+      }
+
+      final mediaResponse = mellonResponseMetaForEvent(candidate);
+      final responseMatches =
+          streamResponse != null &&
+          mediaResponse != null &&
+          streamResponse.responseId == mediaResponse.responseId;
+      return responseMatches || _completedToolMatchesMedia(aiStream, candidate);
+    });
+    if (terminatingMediaEvent != null) {
+      final mediaResponse = mellonResponseMetaForEvent(terminatingMediaEvent);
+      return AIStreamActivity(
+        latestStatus: AIStreamStatus.complete,
+        terminatingMediaEvent: terminatingMediaEvent,
+        terminatedStreamEvent: event,
+        mediaQuietPeriod: terminatingMediaEvent.originServerTs.difference(
+          event.originServerTs,
+        ),
+        mediaMatchedResponse:
+            streamResponse != null &&
+            mediaResponse != null &&
+            streamResponse.responseId == mediaResponse.responseId,
+        mediaMatchedCompletedTool: _completedToolMatchesMedia(
+          aiStream,
+          terminatingMediaEvent,
+        ),
+      );
+    }
+
+    if (activeContent == null) {
+      return const AIStreamActivity(latestStatus: AIStreamStatus.interrupted);
+    }
+
+    return AIStreamActivity(
+      activeContent: activeContent,
+      latestStatus: activeContent.status,
+      activeUntil: event.originServerTs.add(staleAfter),
+    );
   }
-  return null;
+  return const AIStreamActivity();
 }
 
 bool hasActiveAiStreamForTimeline(
   Timeline timeline, {
   String? threadRootEventId,
   Duration staleAfter = aiStreamActivityStaleAfter,
-}) =>
-    activeAiStreamContentForTimeline(
-      timeline,
-      threadRootEventId: threadRootEventId,
-      staleAfter: staleAfter,
-    ) !=
-    null;
+}) => aiStreamActivityForTimeline(
+  timeline,
+  threadRootEventId: threadRootEventId,
+  staleAfter: staleAfter,
+).isRunning;
 
 String _summarizeSubchatTitle(String body) {
   final collapsed = body.trim().replaceAll(RegExp(r'\s+'), ' ');

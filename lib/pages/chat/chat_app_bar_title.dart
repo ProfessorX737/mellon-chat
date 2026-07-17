@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:fluffychat/ai_stream/agent_subchat.dart';
+import 'package:fluffychat/ai_stream/ai_stream_model.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
@@ -11,6 +13,42 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/sync_status_localization.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/presence_builder.dart';
+
+String _agentStatusLabel(AIStreamStatus? status) => switch (status) {
+  AIStreamStatus.queued ||
+  AIStreamStatus.thinking ||
+  AIStreamStatus.streaming ||
+  AIStreamStatus.tool => 'Running',
+  AIStreamStatus.needsInput => 'Needs input',
+  AIStreamStatus.blocked => 'Blocked',
+  AIStreamStatus.failed => 'Failed',
+  AIStreamStatus.cancelled => 'Cancelled',
+  AIStreamStatus.interrupted => 'Interrupted',
+  AIStreamStatus.complete || null => 'Ready',
+};
+
+bool _agentStatusIsRunning(AIStreamStatus? status) => switch (status) {
+  AIStreamStatus.queued ||
+  AIStreamStatus.thinking ||
+  AIStreamStatus.streaming ||
+  AIStreamStatus.tool => true,
+  _ => false,
+};
+
+Color _agentStatusColor(BuildContext context, AIStreamStatus? status) =>
+    switch (status) {
+      AIStreamStatus.queued ||
+      AIStreamStatus.thinking ||
+      AIStreamStatus.streaming ||
+      AIStreamStatus.tool => const Color(0xFF10A37F),
+      AIStreamStatus.needsInput => const Color(0xFFB45309),
+      AIStreamStatus.blocked ||
+      AIStreamStatus.failed ||
+      AIStreamStatus.interrupted => Theme.of(context).colorScheme.error,
+      AIStreamStatus.cancelled ||
+      AIStreamStatus.complete ||
+      null => Theme.of(context).colorScheme.outline,
+    };
 
 class ChatAppBarTitle extends StatelessWidget {
   final ChatController controller;
@@ -29,6 +67,106 @@ class ChatAppBarTitle extends StatelessWidget {
         style: TextStyle(
           color: Theme.of(context).colorScheme.onTertiaryContainer,
         ),
+      );
+    }
+    if (isLikelyAgentRoom(room)) {
+      final taskTitle = threadTitle == null
+          ? roomName
+          : isDefaultAgentSubchatTitle(threadTitle)
+          ? 'New task'
+          : threadTitle;
+      return ValueListenableBuilder<AIStreamStatus?>(
+        valueListenable: controller.botStatusListenable,
+        builder: (context, status, _) {
+          final statusLabel = _agentStatusLabel(status);
+          final isRunning = _agentStatusIsRunning(status);
+          return Semantics(
+            identifier: 'mellon.chat.header',
+            container: true,
+            label: '$taskTitle, $statusLabel',
+            child: InkWell(
+              hoverColor: Colors.transparent,
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              onTap: controller.isArchived
+                  ? null
+                  : () => FluffyThemes.isThreeColumnMode(context)
+                        ? controller.toggleDisplayChatDetailsColumn()
+                        : context.go('/rooms/${room.id}/details'),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.surface,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          identifier: 'mellon.chat.header.title',
+                          header: true,
+                          child: Text(
+                            taskTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Row(
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: isRunning
+                                    ? const Color(0xFF10A37F)
+                                    : _agentStatusColor(context, status),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                status != null &&
+                                        status != AIStreamStatus.complete
+                                    ? statusLabel
+                                    : controller.activeThreadId == null
+                                    ? 'Agent workspace'
+                                    : roomName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).colorScheme.outline,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       );
     }
     return InkWell(

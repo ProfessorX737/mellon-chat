@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +10,7 @@ import 'package:slugify/slugify.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/dev_log_sink.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import '../../widgets/avatar.dart';
@@ -29,6 +32,8 @@ class InputBar extends StatelessWidget {
   final bool? autofocus;
   final bool readOnly;
   final List<Emoji> suggestionEmojis;
+  final String? threadRootEventId;
+  final String? threadLastEventId;
 
   const InputBar({
     required this.room,
@@ -45,8 +50,63 @@ class InputBar extends StatelessWidget {
     this.textInputAction,
     this.readOnly = false,
     required this.suggestionEmojis,
+    this.threadRootEventId,
+    this.threadLastEventId,
     super.key,
   });
+
+  Future<void> _sendInsertedContent(
+    BuildContext context,
+    KeyboardInsertedContent content,
+  ) async {
+    final data = content.data;
+    if (data == null) return;
+
+    final file = MatrixFile(
+      mimeType: content.mimeType,
+      bytes: data,
+      name: content.uri.split('/').last,
+    );
+    DevLogSink.event('mellon.media.upload_start', {
+      'source_kind': 'content_insertion',
+      'threaded': threadRootEventId != null,
+      'has_thread_last_event': threadLastEventId != null,
+      'mime_type': content.mimeType,
+      'byte_length': data.length,
+      'retried': false,
+    });
+    try {
+      final eventId = await room.sendFileEvent(
+        file,
+        shrinkImageMaxDimension: 1600,
+        threadRootEventId: threadRootEventId,
+        threadLastEventId: threadLastEventId,
+      );
+      DevLogSink.event('mellon.media.upload_ack', {
+        'source_kind': 'content_insertion',
+        'threaded': threadRootEventId != null,
+        'mime_type': content.mimeType,
+        'byte_length': data.length,
+        'event_created': eventId != null,
+        'retried': false,
+      });
+    } catch (error) {
+      DevLogSink.event('mellon.media.upload_error', {
+        'source_kind': 'content_insertion',
+        'threaded': threadRootEventId != null,
+        'mime_type': content.mimeType,
+        'byte_length': data.length,
+        'retried': false,
+        'error_type': error.runtimeType.toString(),
+      });
+      Logs().w('Unable to send inserted media', error);
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(L10n.of(context).oopsSomethingWentWrong)),
+        );
+      }
+    }
+  }
 
   List<Map<String, String?>> getSuggestions(TextEditingValue text) {
     if (text.selection.baseOffset != text.selection.extentOffset ||
@@ -398,15 +458,7 @@ class InputBar extends StatelessWidget {
         contextMenuBuilder: (c, e) => markdownContextBuilder(c, e, controller),
         contentInsertionConfiguration: ContentInsertionConfiguration(
           onContentInserted: (KeyboardInsertedContent content) {
-            final data = content.data;
-            if (data == null) return;
-
-            final file = MatrixFile(
-              mimeType: content.mimeType,
-              bytes: data,
-              name: content.uri.split('/').last,
-            );
-            room.sendFileEvent(file, shrinkImageMaxDimension: 1600);
+            unawaited(_sendInsertedContent(context, content));
           },
         ),
         minLines: minLines,

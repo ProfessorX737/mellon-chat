@@ -21,6 +21,10 @@ class DevLogSink {
     'mellon.chat.history_request_done',
     'mellon.chat.send_text',
     'mellon.media.image_load_success',
+    'mellon.media.upload_ack',
+    'mellon.media.upload_error',
+    'mellon.media.upload_start',
+    'mellon.matrix_sync_status_recovered',
     'mellon.subchat.create_root_sent',
     'mellon.subchat.agent_media_received',
     'mellon.subchat.enter',
@@ -111,23 +115,25 @@ class DevLogSink {
         'event': 'mellon.matrix_log',
         'session_id': _sessionId,
         'time': DateTime.now().toUtc().toIso8601String(),
+        ...MellonBuildInfo.debugFields,
         'level': logEvent.level.name,
-        'title': logEvent.title,
+        'title': _sanitizeLogTitle(logEvent.title),
+        'has_exception': logEvent.exception != null,
+        'has_stack': logEvent.stackTrace != null,
       };
       final exception = logEvent.exception;
-      if (exception != null) payload['exception'] = exception.toString();
-      final stackTrace = logEvent.stackTrace;
-      if (stackTrace != null) {
-        payload['stack'] = stackTrace
-            .toString()
-            .split('\n')
-            .take(12)
-            .join('\n');
+      if (exception != null) {
+        payload['exception_type'] = exception.runtimeType.toString();
       }
 
       unawaited(_post(payload));
     };
   }
+
+  static String _sanitizeLogTitle(String title) => title
+      .replaceAll(RegExp(r'(?:file://)?/Users/[^/\s]+'), '~')
+      .replaceAll(RegExp(r'(?:file://)?/home/[^/\s]+'), '~')
+      .replaceAll(RegExp(r'[A-Za-z]:\\Users\\[^\\\s]+'), '~');
 
   static void startup(String event, Map<String, Object?> fields) {
     DevLogSink.event(event, fields);

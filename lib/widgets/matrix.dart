@@ -184,6 +184,7 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
   final onDebugSyncStatus = <String, StreamSubscription<SyncStatusUpdate>>{};
   final onUiaRequest = <String, StreamSubscription<UiaRequest>>{};
   final _debugSyncErrorCount = <String, int>{};
+  final _debugSyncErrorStartedAt = <String, DateTime>{};
 
   String? _cachedPassword;
   Timer? _cachedPasswordClearTimer;
@@ -309,11 +310,31 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
   void _registerDebugSyncStatus(Client client) {
     final name = client.clientName;
     onDebugSyncStatus[name] ??= client.onSyncStatus.stream.listen((status) {
+      if (status.status == SyncStatus.finished) {
+        final errorStartedAt = _debugSyncErrorStartedAt.remove(name);
+        if (errorStartedAt == null) return;
+        DevLogSink.startup('mellon.matrix_sync_status_recovered', {
+          'client_name': name,
+          'user_id': client.userID,
+          'device_id': client.deviceID,
+          'homeserver': client.homeserver?.toString(),
+          'error_count': _debugSyncErrorCount[name] ?? 0,
+          'outage_duration_ms': DateTime.now()
+              .toUtc()
+              .difference(errorStartedAt)
+              .inMilliseconds,
+          'status': status.status.name,
+        });
+        return;
+      }
       if (status.status != SyncStatus.error) return;
 
       final count = (_debugSyncErrorCount[name] ?? 0) + 1;
       _debugSyncErrorCount[name] = count;
+      _debugSyncErrorStartedAt.putIfAbsent(name, DateTime.now().toUtc);
       if (count > 10) return;
+
+      final exception = status.error?.exception;
 
       DevLogSink.startup('mellon.matrix_sync_status_error', {
         'client_name': name,
@@ -322,7 +343,8 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
         'homeserver': client.homeserver?.toString(),
         'count': count,
         'status': status.status.name,
-        'exception': status.error?.exception.toString(),
+        'exception': exception?.toString(),
+        'is_timeout': exception is TimeoutException,
         'stack': status.error?.stackTrace
             ?.toString()
             .split('\n')
@@ -344,6 +366,7 @@ class MatrixState extends State<Matrix> with WidgetsBindingObserver {
     onDebugSyncStatus[name]?.cancel();
     onDebugSyncStatus.remove(name);
     _debugSyncErrorCount.remove(name);
+    _debugSyncErrorStartedAt.remove(name);
   }
 
   void initMatrix() {

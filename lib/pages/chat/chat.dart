@@ -309,8 +309,12 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   final ValueNotifier<bool> _botRunningNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<AIStreamStatus?> _botStatusNotifier =
+      ValueNotifier<AIStreamStatus?>(null);
 
   ValueListenable<bool> get botRunningListenable => _botRunningNotifier;
+  ValueListenable<AIStreamStatus?> get botStatusListenable =>
+      _botStatusNotifier;
 
   String get _draftKey => 'draft_$conversationKey';
 
@@ -321,6 +325,7 @@ class ChatController extends State<ChatPageWithRoom>
   Timer? typingCoolDown;
   Timer? typingTimeout;
   Timer? _threadHydrationDebounce;
+  Timer? _botActivityExpiryTimer;
   bool _threadHydrationInFlight = false;
   bool _initialSubchatHydrationInFlight = false;
   Stopwatch? _initialSubchatHydrationIndicatorWatch;
@@ -1487,12 +1492,7 @@ class ChatController extends State<ChatPageWithRoom>
           MessageTypes.Image,
           MessageTypes.Sticker,
         }.contains(insertedEvent.messageType)) {
-      DevLogSink.subchatRoute('mellon.subchat.agent_media_received', {
-        ...mediaEventDebugFields(insertedEvent),
-        'conversation_key': '$roomId:thread:$threadId',
-        'thread_root_event_id': threadId,
-        'is_own_event': insertedEvent.senderId == room.client.userID,
-      });
+      _refreshBotRunningState();
     }
     if (insertedEvent != null &&
         _eventBelongsToThread(insertedEvent, threadId) &&
@@ -2963,9 +2963,11 @@ class ChatController extends State<ChatPageWithRoom>
   void dispose() {
     _logChatStartup('mellon.chat_startup.dispose');
     _threadHydrationDebounce?.cancel();
+    _botActivityExpiryTimer?.cancel();
     timeline?.cancelSubscriptions();
     timeline = null;
     _botRunningNotifier.dispose();
+    _botStatusNotifier.dispose();
     inputFocus.removeListener(_inputFocusListener);
     super.dispose();
   }
@@ -2998,25 +3000,66 @@ class ChatController extends State<ChatPageWithRoom>
     Matrix.of(context).setActiveClient(c);
   });
 
-  AIStreamContent? get activeAiStreamContent {
+  AIStreamActivity get aiStreamActivity {
     final timeline = this.timeline;
-    if (timeline == null) return null;
-    return activeAiStreamContentForTimeline(
+    if (timeline == null) return const AIStreamActivity();
+    return aiStreamActivityForTimeline(
       timeline,
       threadRootEventId: activeThreadId,
     );
   }
 
+  AIStreamContent? get activeAiStreamContent => aiStreamActivity.activeContent;
+
   /// Whether the bot in this conversation is currently running.
   /// This is scoped to the active main chat or subchat via ai_stream metadata.
   bool get isBotRunning {
-    return activeAiStreamContent != null;
+    return aiStreamActivity.isRunning;
   }
 
   void _refreshBotRunningState() {
-    final running = isBotRunning;
-    if (_botRunningNotifier.value != running) {
-      _botRunningNotifier.value = running;
+    _botActivityExpiryTimer?.cancel();
+    _botActivityExpiryTimer = null;
+    final wasRunning = _botRunningNotifier.value;
+    final activity = aiStreamActivity;
+    final running = activity.isRunning;
+    final activeUntil = activity.activeUntil;
+    if (running && activeUntil != null) {
+      final remaining = activeUntil.difference(DateTime.now());
+      _botActivityExpiryTimer = Timer(
+        remaining.isNegative
+            ? const Duration(milliseconds: 50)
+            : remaining + const Duration(milliseconds: 50),
+        () {
+          if (!mounted) return;
+          _refreshBotRunningState();
+          setState(() {});
+        },
+      );
+    }
+    final status = activity.latestStatus;
+    if (_botStatusNotifier.value != status) {
+      _botStatusNotifier.value = status;
+    }
+    if (wasRunning == running) return;
+
+    _botRunningNotifier.value = running;
+    final mediaEvent = activity.terminatingMediaEvent;
+    if (wasRunning && !running && mediaEvent != null) {
+      DevLogSink.subchatRoute('mellon.subchat.agent_media_received', {
+        ...mediaEventDebugFields(mediaEvent),
+        'event_type': mediaEvent.type,
+        'conversation_key': conversationKey,
+        'thread_root_event_id': activeThreadId,
+        'is_own_event': mediaEvent.senderId == room.client.userID,
+        'stream_running_before_media': true,
+        'stream_running_after_media': false,
+        'media_terminated_stale_stream': true,
+        'media_quiet_period_ms': activity.mediaQuietPeriod?.inMilliseconds,
+        'media_matched_response': activity.mediaMatchedResponse,
+        'media_matched_completed_tool': activity.mediaMatchedCompletedTool,
+        'terminated_stream_event_id': activity.terminatedStreamEvent?.eventId,
+      });
     }
   }
 

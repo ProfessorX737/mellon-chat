@@ -43,25 +43,93 @@ const List<String> botPatterns = [
 
 /// Status of an AI stream
 enum AIStreamStatus {
+  queued,
+  thinking,
   streaming,
   tool,
-  complete;
+  needsInput,
+  blocked,
+  complete,
+  failed,
+  cancelled,
+  interrupted;
 
   static AIStreamStatus? fromString(String? value) {
     if (value == null) return null;
     switch (value) {
       case 'streaming':
         return AIStreamStatus.streaming;
+      case 'queued':
+        return AIStreamStatus.queued;
+      case 'thinking':
+        return AIStreamStatus.thinking;
       case 'tool':
         return AIStreamStatus.tool;
+      case 'needs_input':
+      case 'needsInput':
+        return AIStreamStatus.needsInput;
+      case 'blocked':
+        return AIStreamStatus.blocked;
       case 'complete':
+      case 'completed':
+      case 'final':
         return AIStreamStatus.complete;
+      case 'failed':
+      case 'error':
+        return AIStreamStatus.failed;
+      case 'cancelled':
+      case 'canceled':
+        return AIStreamStatus.cancelled;
+      case 'interrupted':
+        return AIStreamStatus.interrupted;
       default:
         return null;
     }
   }
 
-  String toJson() => name;
+  String toJson() => this == AIStreamStatus.needsInput ? 'needs_input' : name;
+}
+
+/// Orders lifecycle snapshots so a same-timestamp active update can never
+/// replace a later attention or terminal state.
+///
+/// Unknown non-empty values are treated like [AIStreamStatus.interrupted],
+/// matching [AIStreamContent.fromJson]'s fail-closed behavior.
+int aiStreamStatusOrderingRank(String? value) {
+  if (value == null || value.trim().isEmpty) return 0;
+  final status = AIStreamStatus.fromString(value) ?? AIStreamStatus.interrupted;
+  return switch (status) {
+    AIStreamStatus.queued => 1,
+    AIStreamStatus.thinking => 2,
+    AIStreamStatus.streaming => 3,
+    AIStreamStatus.tool => 4,
+    AIStreamStatus.needsInput || AIStreamStatus.blocked => 5,
+    AIStreamStatus.complete ||
+    AIStreamStatus.failed ||
+    AIStreamStatus.cancelled ||
+    AIStreamStatus.interrupted => 6,
+  };
+}
+
+/// Removes local home-directory prefixes from text shown in the UI.
+///
+/// This is deliberately display-only: callers must retain the original value
+/// for execution, serialization, and clipboard actions. It covers common
+/// macOS, Unix, and Windows home layouts while preserving each path separator.
+String sanitizeToolDisplayText(String value) {
+  var sanitized = value.replaceAllMapped(
+    RegExp(
+      r'[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^\\/:\r\n*?"<>|]+',
+      caseSensitive: false,
+    ),
+    (_) => '~',
+  );
+  sanitized = sanitized.replaceAllMapped(
+    RegExp(r'/(?:Users|home|var/home)/[A-Za-z0-9._-]+'),
+    (_) => '~',
+  );
+  sanitized = sanitized.replaceAllMapped(RegExp(r'/root(?=/|$)'), (_) => '~');
+  return sanitized;
 }
 
 /// A tool execution entry. Can be "running" (currently executing),
@@ -151,10 +219,10 @@ class CompletedTool {
       case 'shell':
         final desc = args!['description'] ?? '';
         if (desc.toString().isNotEmpty) {
-          return _truncate(desc.toString(), 200);
+          return _truncate(sanitizeToolDisplayText(desc.toString()), 200);
         }
         final cmd = args!['command'] ?? '';
-        return 'Ran ${_truncate(cmd.toString(), 200)}';
+        return 'Ran ${_truncate(sanitizeToolDisplayText(cmd.toString()), 200)}';
       case 'grep':
         return 'Searched "${_truncate(args!['pattern']?.toString() ?? '', 120)}"';
       case 'glob':
@@ -196,10 +264,10 @@ class CompletedTool {
       case 'shell':
         final desc = args!['description'] ?? '';
         if (desc.toString().isNotEmpty) {
-          return _truncate(desc.toString(), 200);
+          return _truncate(sanitizeToolDisplayText(desc.toString()), 200);
         }
         final cmd = args!['command'] ?? '';
-        return 'Running ${_truncate(cmd.toString(), 200)}';
+        return 'Running ${_truncate(sanitizeToolDisplayText(cmd.toString()), 200)}';
       case 'grep':
         return 'Searching "${_truncate(args!['pattern']?.toString() ?? '', 120)}"';
       case 'glob':
@@ -301,9 +369,12 @@ class AIStreamContent {
   });
 
   factory AIStreamContent.fromJson(Map<String, dynamic> json) {
-    final statusStr = json['status'] as String?;
-    final status =
-        AIStreamStatus.fromString(statusStr) ?? AIStreamStatus.complete;
+    final statusValue = json['status'];
+    final status = statusValue == null
+        ? AIStreamStatus.complete
+        : statusValue is String
+        ? AIStreamStatus.fromString(statusValue) ?? AIStreamStatus.interrupted
+        : AIStreamStatus.interrupted;
 
     final completedToolsJson = json['completed_tools'] as List<dynamic>?;
     final completedTools = completedToolsJson
@@ -382,7 +453,20 @@ class AIStreamContent {
 
   /// Whether still streaming (not complete)
   bool get isStreaming =>
-      status == AIStreamStatus.streaming || status == AIStreamStatus.tool;
+      status == AIStreamStatus.queued ||
+      status == AIStreamStatus.thinking ||
+      status == AIStreamStatus.streaming ||
+      status == AIStreamStatus.tool;
+
+  bool get needsAttention =>
+      status == AIStreamStatus.needsInput || status == AIStreamStatus.blocked;
+
+  bool get isFailure =>
+      status == AIStreamStatus.failed ||
+      status == AIStreamStatus.interrupted ||
+      status == AIStreamStatus.blocked;
+
+  bool get isTerminal => !isStreaming && !needsAttention;
 
   /// Get short description for current tool (completed form)
   String? get currentToolDescription {

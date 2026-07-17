@@ -1,5 +1,6 @@
 import 'package:matrix/matrix.dart';
 
+import 'package:fluffychat/ai_stream/ai_stream_model.dart';
 import 'package:fluffychat/ai_stream/mellon_response.dart';
 
 extension MellonDisplayEventExtension on Event {
@@ -75,10 +76,9 @@ int _newBodyLength(Event event) {
 int _aiStreamStatusRank(Event event) {
   final aiStream = _newContent(event)['org.mellonchat.ai_stream'];
   if (aiStream is! Map) return 0;
-
-  return switch (aiStream['status']) {
-    'complete' => 2,
-    'tool' || 'streaming' => 1,
-    _ => 0,
-  };
+  final status = aiStream['status'];
+  if (status == null) return 0;
+  return aiStreamStatusOrderingRank(
+    status is String ? status : '__malformed__',
+  );
 }
