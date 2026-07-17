@@ -5,13 +5,15 @@ Future<void> main() async {
   try {
     await integrationDriver(
       onScreenshot: (screenshotName, screenshotBytes, [args]) async {
-        final File image = await File('screenshots/$screenshotName.png')
-            .create(recursive: true);
+        final image = await File(
+          'screenshots/$screenshotName.png',
+        ).create(recursive: true);
         image.writeAsBytesSync(screenshotBytes);
         return true;
       },
     );
-  } catch (e) {
-    print('Error occurred: $e');
+  } catch (error, stackTrace) {
+    stderr.writeln('Integration test failed: $error\n$stackTrace');
+    rethrow;
   }
 }

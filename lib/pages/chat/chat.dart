@@ -27,6 +27,7 @@ import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/dev_log_sink.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
+import 'package:fluffychat/utils/media_debug_fields.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/display_event_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -1480,6 +1481,19 @@ class ChatController extends State<ChatPageWithRoom>
     final responseMeta = insertedEvent == null
         ? null
         : directMellonResponseMetaForEvent(insertedEvent);
+    if (insertedEvent != null &&
+        _eventBelongsToThread(insertedEvent, threadId) &&
+        {
+          MessageTypes.Image,
+          MessageTypes.Sticker,
+        }.contains(insertedEvent.messageType)) {
+      DevLogSink.subchatRoute('mellon.subchat.agent_media_received', {
+        ...mediaEventDebugFields(insertedEvent),
+        'conversation_key': '$roomId:thread:$threadId',
+        'thread_root_event_id': threadId,
+        'is_own_event': insertedEvent.senderId == room.client.userID,
+      });
+    }
     if (insertedEvent != null &&
         _eventBelongsToThread(insertedEvent, threadId) &&
         responseMeta != null &&

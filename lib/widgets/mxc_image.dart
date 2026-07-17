@@ -8,6 +8,8 @@ import 'package:matrix/matrix.dart';
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
+import 'package:fluffychat/utils/dev_log_sink.dart';
+import 'package:fluffychat/utils/media_debug_fields.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 
@@ -54,6 +56,9 @@ class MxcImage extends StatefulWidget {
 class _MxcImageState extends State<MxcImage> {
   static final Map<String, Uint8List> _imageDataCache = {};
   Uint8List? _imageDataNoCache;
+  bool _loadSuccessLogged = false;
+  bool _loadErrorLogged = false;
+  bool _renderErrorLogged = false;
 
   Uint8List? get _imageData => widget.cacheKey == null
       ? _imageDataNoCache
@@ -65,6 +70,29 @@ class _MxcImageState extends State<MxcImage> {
     cacheKey == null
         ? _imageDataNoCache = data
         : _imageDataCache[cacheKey] = data;
+  }
+
+  void _logMediaEvent(String event, Map<String, Object?> fields) {
+    final mediaEvent = widget.event;
+    if (mediaEvent == null) return;
+    DevLogSink.event(event, {
+      ...mediaEventDebugFields(mediaEvent),
+      'is_thumbnail': widget.isThumbnail,
+      ...fields,
+    });
+  }
+
+  void _storeLoadedData(Uint8List data, {required String source}) {
+    if (!mounted) return;
+    setState(() {
+      _imageData = data;
+    });
+    if (_loadSuccessLogged || widget.event == null) return;
+    _loadSuccessLogged = true;
+    _logMediaEvent('mellon.media.image_load_success', {
+      'source_kind': source,
+      'downloaded_size_bytes': data.length,
+    });
   }
 
   Future<void> _load() async {
@@ -90,9 +118,7 @@ class _MxcImageState extends State<MxcImage> {
         animated: widget.animated,
       );
       if (!mounted) return;
-      setState(() {
-        _imageData = remoteData;
-      });
+      _storeLoadedData(remoteData, source: 'mxc_uri');
     }
 
     if (event != null) {
@@ -101,9 +127,7 @@ class _MxcImageState extends State<MxcImage> {
       );
       if (data.detectFileType is MatrixImageFile || widget.isThumbnail) {
         if (!mounted) return;
-        setState(() {
-          _imageData = data.bytes;
-        });
+        _storeLoadedData(data.bytes, source: 'matrix_event');
         return;
       }
     }
@@ -115,10 +139,30 @@ class _MxcImageState extends State<MxcImage> {
     }
     try {
       await _load();
-    } on IOException catch (_) {
+    } on IOException catch (error, stackTrace) {
+      if (!_loadErrorLogged) {
+        _loadErrorLogged = true;
+        _logMediaEvent('mellon.media.image_load_error', {
+          'error_type': error.runtimeType.toString(),
+          'error': error.toString(),
+          'stack': stackTrace.toString().split('\n').take(8).join('\n'),
+          'will_retry': true,
+        });
+      }
       if (!mounted) return;
       await Future.delayed(widget.retryDuration);
       _tryLoad();
+    } catch (error, stackTrace) {
+      if (!_loadErrorLogged) {
+        _loadErrorLogged = true;
+        _logMediaEvent('mellon.media.image_load_error', {
+          'error_type': error.runtimeType.toString(),
+          'error': error.toString(),
+          'stack': stackTrace.toString().split('\n').take(8).join('\n'),
+          'will_retry': false,
+        });
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -157,6 +201,15 @@ class _MxcImageState extends State<MxcImage> {
                     : FilterQuality.medium,
                 errorBuilder: (context, e, s) {
                   Logs().d('Unable to render mxc image', e, s);
+                  if (!_renderErrorLogged) {
+                    _renderErrorLogged = true;
+                    _logMediaEvent('mellon.media.image_render_error', {
+                      'error_type': e.runtimeType.toString(),
+                      'error': e.toString(),
+                      'stack': s?.toString().split('\n').take(8).join('\n'),
+                      'decoded_size_bytes': data.length,
+                    });
+                  }
                   return SizedBox(
                     width: widget.width,
                     height: widget.height,
