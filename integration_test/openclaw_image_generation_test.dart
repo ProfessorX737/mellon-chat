@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:fluffychat/ai_stream/mellon_response.dart';
 import 'package:fluffychat/pages/chat/chat_view.dart';
 import 'package:fluffychat/pages/chat/events/image_bubble.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_body.dart';
@@ -89,6 +90,11 @@ void main() {
         )
         .map((event) => event.eventId)
         .toSet();
+    final beforeResponseIds = <String>{};
+    for (final event in timeline.events) {
+      final meta = directMellonResponseMetaForEvent(event);
+      if (meta != null) beforeResponseIds.add(meta.responseId);
+    }
 
     await binding.takeScreenshot('${screenshotPrefix}_01_before_request');
 
@@ -165,6 +171,53 @@ void main() {
       timeout: const Duration(seconds: 60),
     );
 
+    Event? latestResponseEvent;
+    final completionDeadline = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(completionDeadline)) {
+      for (final event in timeline.events) {
+        if (event.senderId == ownUserId) continue;
+        final meta = directMellonResponseMetaForEvent(event);
+        if (meta == null || beforeResponseIds.contains(meta.responseId)) {
+          continue;
+        }
+        if (meta.threadRootEventId != null &&
+            meta.threadRootEventId != controller.activeThreadId) {
+          continue;
+        }
+        if (latestResponseEvent == null ||
+            compareMellonResponseEvents(latestResponseEvent, event) < 0) {
+          latestResponseEvent = event;
+        }
+      }
+
+      final latestMeta = latestResponseEvent == null
+          ? null
+          : directMellonResponseMetaForEvent(latestResponseEvent);
+      if (_terminalResponseStatuses.contains(latestMeta?.status)) break;
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+
+    final latestResponseMeta = latestResponseEvent == null
+        ? null
+        : directMellonResponseMetaForEvent(latestResponseEvent);
+    log(
+      'image_response_terminal_state marker=$marker '
+      'response_id=${latestResponseMeta?.responseId} '
+      'sequence=${latestResponseMeta?.sequence} '
+      'status=${latestResponseMeta?.status}',
+      name: 'Mellon Image E2E',
+    );
+    expect(
+      _successfulResponseStatuses.contains(latestResponseMeta?.status),
+      isTrue,
+      reason:
+          'The response that delivered the image must leave streaming/tool '
+          'state. Inspect openclaw.matrix.response_snapshot_sent and the '
+          'latest mellon.subchat.native_response_summary. A media delivery '
+          'path must flush a final complete snapshot before stopping its edit '
+          'stream.',
+    );
+
     log(
       'image_reply_rendered marker=$marker event_id=${imageEvent.eventId} '
       'mime=${imageEvent.infoMap['mimetype']} '
@@ -174,3 +227,14 @@ void main() {
     await binding.takeScreenshot('${screenshotPrefix}_03_image_rendered');
   });
 }
+
+const _terminalResponseStatuses = {
+  'complete',
+  'completed',
+  'final',
+  'failed',
+  'error',
+  'cancelled',
+};
+
+const _successfulResponseStatuses = {'complete', 'completed', 'final'};
