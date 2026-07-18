@@ -41,6 +41,7 @@ import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart'
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/ai_stream/agent_subchat.dart';
 import 'package:fluffychat/ai_stream/ai_stream_model.dart';
 import 'package:fluffychat/ai_stream/mellon_response.dart';
@@ -51,6 +52,19 @@ import '../../utils/account_bundles.dart';
 import '../../utils/localized_exception_extension.dart';
 import 'send_file_dialog.dart';
 import 'send_location_dialog.dart';
+
+String? effectiveChatThreadIdForRoom(Room room, String? requestedThreadId) =>
+    isAgentConversationRoom(room) ? null : requestedThreadId;
+
+Uri canonicalRoomScopedConversationUri(Uri route) {
+  final queryParameters = <String, List<String>>{
+    for (final entry in route.queryParametersAll.entries)
+      if (entry.key != 'thread') entry.key: List<String>.of(entry.value),
+  };
+  return queryParameters.isEmpty
+      ? route.replace(query: '')
+      : route.replace(queryParameters: queryParameters);
+}
 
 class ChatPage extends StatelessWidget {
   final String roomId;
@@ -83,12 +97,35 @@ class ChatPage extends StatelessWidget {
       );
     }
 
+    if (isAgentConversationEncryptionUnavailable(room)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(L10n.of(context).encryptionNotEnabled),
+          ),
+        ),
+      );
+    }
+
+    final effectiveThreadId = effectiveChatThreadIdForRoom(room, threadId);
+    if (threadId != null && effectiveThreadId == null) {
+      final route = GoRouterState.of(context).uri;
+      final canonicalRoute = canonicalRoomScopedConversationUri(route);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && GoRouterState.of(context).uri == route) {
+          context.go(canonicalRoute.toString());
+        }
+      });
+    }
+
     return ChatPageWithRoom(
-      key: Key('chat_page_${roomId}_${clientId}_${eventId}_$threadId'),
+      key: Key('chat_page_${roomId}_${clientId}_${eventId}_$effectiveThreadId'),
       room: room,
       shareItems: shareItems,
       eventId: eventId,
-      threadId: threadId,
+      threadId: effectiveThreadId,
     );
   }
 
@@ -292,6 +329,8 @@ class ChatController extends State<ChatPageWithRoom>
     return threadId == null ? roomId : '$roomId:thread:$threadId';
   }
 
+  bool get supportsThreads => !isAgentConversationRoom(room);
+
   String _roomRoute({
     String? routeRoomId,
     String? threadId,
@@ -299,9 +338,19 @@ class ChatController extends State<ChatPageWithRoom>
     Client? client,
   }) {
     final queryParameters = <String, String>{};
-    final clientUserId = (client ?? room.client).userID;
+    final routeClient = client ?? room.client;
+    final routeRoomIdValue = routeRoomId ?? roomId;
+    final routeRoom =
+        routeClient.getRoomById(routeRoomIdValue) ??
+        (routeRoomIdValue == room.id ? room : null);
+    final effectiveThreadId = routeRoom == null
+        ? threadId
+        : effectiveChatThreadIdForRoom(routeRoom, threadId);
+    final clientUserId = routeClient.userID;
     if (clientUserId != null) queryParameters['client'] = clientUserId;
-    if (threadId != null) queryParameters['thread'] = threadId;
+    if (effectiveThreadId != null) {
+      queryParameters['thread'] = effectiveThreadId;
+    }
     if (eventId != null) queryParameters['event'] = eventId;
     final query = Uri(queryParameters: queryParameters).query;
     final id = routeRoomId ?? roomId;
@@ -512,8 +561,9 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   bool get activeThreadShouldUseAgentSubchatUi =>
+      isAgentConversationRoom(room) ||
       activeThreadId != null &&
-      (activeThreadIsAgentSubchat || isLikelyAgentRoom(room));
+          (activeThreadIsAgentSubchat || isLikelyAgentRoom(room));
 
   String _textRouteKind(String text) {
     final trimmed = text.trim();
@@ -542,6 +592,12 @@ class ChatController extends State<ChatPageWithRoom>
       'widget_thread_id': widget.threadId,
       'initial_event_id': widget.eventId,
       'is_agent_room': isLikelyAgentRoom(widget.room),
+      'is_independent_agent_conversation': isAgentConversationRoom(widget.room),
+      'storage_mode': isAgentConversationRoom(widget.room)
+          ? 'independent_room'
+          : activeThreadId == null
+          ? 'room'
+          : 'matrix_thread',
       'is_direct_chat': widget.room.isDirectChat,
       'timeline_events': timeline?.events.length,
       'visible_events': _visibleTimelineEventCount(),
@@ -582,6 +638,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void enterThread(String eventId) {
+    if (!supportsThreads) return;
     _storeCurrentDraft();
     DevLogSink.subchatRoute('mellon.subchat.enter', {
       'room_id': roomId,
@@ -2213,7 +2270,7 @@ class ChatController extends State<ChatPageWithRoom>
   @override
   void initState() {
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
-    activeThreadId = widget.threadId;
+    activeThreadId = effectiveChatThreadIdForRoom(widget.room, widget.threadId);
 
     scrollController.addListener(_updateScrollController);
     inputFocus.addListener(_inputFocusListener);
@@ -2255,6 +2312,16 @@ class ChatController extends State<ChatPageWithRoom>
         'thread_root_event_id': initialThreadId,
         'uri_path': Uri.base.path,
         'uri_query': Uri.base.query,
+      });
+    } else if (isAgentConversationRoom(room)) {
+      final metadata = agentConversationMetadataForRoom(room);
+      DevLogSink.subchatRoute('mellon.project_chat.open_route', {
+        'room_id': roomId,
+        'project_room_id': metadata?.projectRoomId,
+        'conversation_key': roomId,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'widget_thread_id': widget.threadId,
       });
     }
     final lastEventThreadId =
@@ -2299,10 +2366,66 @@ class ChatController extends State<ChatPageWithRoom>
 
     final initialEventId = widget.eventId;
     final initialThreadId = activeThreadId;
+    final independentConversation =
+        initialThreadId == null && isAgentConversationRoom(widget.room);
     final initialEventContextId =
         initialEventId ??
         (activeThreadShouldUseAgentSubchatUi ? null : initialThreadId);
     final openWatch = initialThreadId == null ? null : (Stopwatch()..start());
+    final projectOpenWatch = independentConversation
+        ? (Stopwatch()..start())
+        : null;
+    final projectMetadata = independentConversation
+        ? agentConversationMetadataForRoom(widget.room)
+        : null;
+    final projectRoom = projectMetadata == null
+        ? null
+        : widget.room.client.getRoomById(projectMetadata.projectRoomId);
+    final legacyRoomId = projectRoom == null
+        ? null
+        : agentProjectMetadataForRoom(projectRoom)?.legacyRoomId;
+    final legacyRequestsAtOpen = AgentProjectRequestDiagnostics.snapshot(
+      legacyRoomId,
+    );
+    void logProjectOpen(
+      String event, [
+      Map<String, Object?> fields = const {},
+    ]) {
+      if (projectOpenWatch == null) return;
+      final measuredRequests = AgentProjectRequestDiagnostics.snapshot(
+        legacyRoomId,
+      );
+      DevLogSink.subchatTiming(event, {
+        'room_id': roomId,
+        'project_room_id': projectMetadata?.projectRoomId,
+        'legacy_room_id': legacyRoomId,
+        'conversation_key': roomId,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'request_counter_scope': 'known_legacy_ui_calls',
+        'parent_timeline_requests':
+            measuredRequests.parentTimelineRequests -
+            legacyRequestsAtOpen.parentTimelineRequests,
+        'thread_root_requests':
+            measuredRequests.threadRootRequests -
+            legacyRequestsAtOpen.threadRootRequests,
+        'elapsed_ms': projectOpenWatch.elapsedMilliseconds,
+        'timeline_events': timeline?.events.length,
+        'visible_events': _visibleTimelineEventCount(),
+        ...fields,
+      });
+    }
+
+    var projectTerminalLogged = false;
+    void logProjectTerminal(
+      String event, [
+      Map<String, Object?> fields = const {},
+    ]) {
+      if (projectOpenWatch == null || projectTerminalLogged) return;
+      projectTerminalLogged = true;
+      logProjectOpen(event, fields);
+    }
+
     void logSubchatTiming(
       String event, [
       Map<String, Object?> fields = const {},
@@ -2326,6 +2449,7 @@ class ChatController extends State<ChatPageWithRoom>
     }
 
     logSubchatTiming('mellon.subchat_timing.open_start');
+    logProjectOpen('mellon.project_chat.open_start');
     logStep('mellon.chat_startup.try_load_start', {
       'initial_thread_id': initialThreadId,
       'initial_event_context_id': initialEventContextId,
@@ -2336,6 +2460,13 @@ class ChatController extends State<ChatPageWithRoom>
     try {
       await loadTimelineFuture;
       if (!mounted || activeThreadId != initialThreadId || timeline == null) {
+        logProjectTerminal('mellon.project_chat.open_error', {
+          'reason': !mounted
+              ? 'unmounted'
+              : activeThreadId != initialThreadId
+              ? 'thread_changed'
+              : 'missing_timeline',
+        });
         logSubchatTiming('mellon.subchat_timing.open_abort', {
           'reason': !mounted
               ? 'unmounted'
@@ -2532,6 +2663,9 @@ class ChatController extends State<ChatPageWithRoom>
         logSubchatTiming('mellon.subchat_timing.open_done', {
           'finish_reason': 'scrolled_to_initial_event',
         });
+        logProjectTerminal('mellon.project_chat.open_done', {
+          'finish_reason': 'scrolled_to_initial_event',
+        });
         return;
       }
 
@@ -2601,6 +2735,11 @@ class ChatController extends State<ChatPageWithRoom>
           'fetch_rounds': fetchRounds,
           'read_marker_event_index': readMarkerEventIndex,
         });
+        logProjectTerminal('mellon.project_chat.open_done', {
+          'finish_reason': 'scrolled_to_read_marker',
+          'fetch_rounds': fetchRounds,
+          'read_marker_event_index': readMarkerEventIndex,
+        });
         return;
       } else if (readMarkerEventId.isNotEmpty && readMarkerEventIndex == -1) {
         logStep('mellon.chat_startup.show_scroll_banner', {
@@ -2627,6 +2766,11 @@ class ChatController extends State<ChatPageWithRoom>
         'fetch_rounds': fetchRounds,
         'read_marker_event_index': readMarkerEventIndex,
       });
+      logProjectTerminal('mellon.project_chat.open_done', {
+        'finish_reason': 'ready',
+        'fetch_rounds': fetchRounds,
+        'read_marker_event_index': readMarkerEventIndex,
+      });
     } catch (e, s) {
       logSubchatTiming('mellon.subchat_timing.open_error', {
         'error': e.toString(),
@@ -2635,8 +2779,15 @@ class ChatController extends State<ChatPageWithRoom>
         'error': e.toString(),
         'stack': s.toString().split('\n').take(8).join('\n'),
       });
+      logProjectTerminal('mellon.project_chat.open_error', {
+        'error_type': e.runtimeType.toString(),
+      });
       if (!mounted) return;
       ErrorReporter(context, 'Unable to load timeline').onErrorCallback(e, s);
+    } finally {
+      logProjectTerminal('mellon.project_chat.open_abort', {
+        'finish_reason': 'aborted_without_terminal_state',
+      });
     }
   }
 
@@ -3012,7 +3163,7 @@ class ChatController extends State<ChatPageWithRoom>
   AIStreamContent? get activeAiStreamContent => aiStreamActivity.activeContent;
 
   /// Whether the bot in this conversation is currently running.
-  /// This is scoped to the active main chat or subchat via ai_stream metadata.
+  /// This is scoped to the active room or legacy subchat via ai_stream metadata.
   bool get isBotRunning {
     return aiStreamActivity.isRunning;
   }
@@ -3074,34 +3225,35 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> createAgentSubchat() async {
-    final result = await showFutureLoadingDialog<String?>(
+    final result = await showFutureLoadingDialog<CreatedAgentConversation>(
       context: context,
-      future: () => room.sendEvent(
-        buildAgentSubchatRootContent(agentUserId: room.directChatMatrixID),
-        type: EventTypes.Message,
-      ),
+      future: () async {
+        final existingProject = agentProjectForConversation(room);
+        final project =
+            existingProject ??
+            await ensureAgentProjectForLegacyRoom(
+              legacyRoom: room,
+              projectName: room.getLocalizedDisplayname(
+                MatrixLocals(L10n.of(context)),
+              ),
+            );
+        return createAgentProjectConversation(project: project);
+      },
     );
-    final eventId = result.result;
-    if (eventId == null || !mounted) return;
-    DevLogSink.subchatRoute('mellon.subchat.create_root_sent', {
-      'room_id': roomId,
-      'thread_root_event_id': eventId,
-      'conversation_key': '$roomId:thread:$eventId',
-      'is_agent_room': isLikelyAgentRoom(room),
-      'agent_user_id': room.directChatMatrixID,
+    final created = result.result;
+    if (created == null || !mounted) return;
+    DevLogSink.subchatRoute('mellon.project_chat.create_done', {
+      'source_room_id': roomId,
+      'conversation_room_id': created.room.id,
+      'project_room_id': agentConversationMetadataForRoom(
+        created.room,
+      )?.projectRoomId,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+      'space_linked': created.spaceLinked,
+      'agent_joined': created.agentJoined,
     });
-    await upsertAgentSubchatIndexEntry(
-      room: room,
-      threadRootEventId: eventId,
-      title: defaultAgentSubchatTitle,
-      preview: defaultAgentSubchatTitle,
-      createdAt: DateTime.now().toUtc(),
-      updatedAt: DateTime.now().toUtc(),
-      canRename: true,
-      agentUserId: room.directChatMatrixID,
-    );
-    if (!mounted) return;
-    enterThread(eventId);
+    context.go(_roomRoute(routeRoomId: created.room.id));
   }
 
   Future<void> send() async {
@@ -3140,8 +3292,12 @@ class ChatController extends State<ChatPageWithRoom>
     final outboundText = sendController.text;
     final outboundThreadId = activeThreadId;
     final outboundThreadLastEventId = threadLastEventId;
+    final outboundIndependentConversation =
+        outboundThreadId == null && isAgentConversationRoom(room);
     DevLogSink.subchatRoute(
-      outboundThreadId == null
+      outboundIndependentConversation
+          ? 'mellon.project_chat.send_text'
+          : outboundThreadId == null
           ? 'mellon.chat.send_text'
           : 'mellon.subchat.send_text',
       {
@@ -3160,6 +3316,12 @@ class ChatController extends State<ChatPageWithRoom>
         'text_kind': _textRouteKind(outboundText),
         'parse_commands': parseCommands,
         'is_agent_room': isLikelyAgentRoom(room),
+        'storage_mode': outboundIndependentConversation
+            ? 'independent_room'
+            : outboundThreadId == null
+            ? 'room'
+            : 'matrix_thread',
+        'thread_root_present': outboundThreadId != null,
         'active_subchat_title': activeSubchatTitle,
       },
     );
@@ -3175,6 +3337,19 @@ class ChatController extends State<ChatPageWithRoom>
     unawaited(
       sendFuture
           .then((eventId) async {
+            if (outboundIndependentConversation) {
+              DevLogSink.subchatRoute('mellon.project_chat.send_ack', {
+                'room_id': roomId,
+                'project_room_id': agentConversationMetadataForRoom(
+                  room,
+                )?.projectRoomId,
+                'conversation_key': roomId,
+                'sent_event_id': eventId,
+                'storage_mode': 'independent_room',
+                'thread_root_present': false,
+              });
+              return;
+            }
             if (outboundThreadId == null) return;
             DevLogSink.subchatRoute('mellon.subchat.send_ack', {
               'room_id': roomId,
@@ -3188,14 +3363,25 @@ class ChatController extends State<ChatPageWithRoom>
             await _hydrateActiveThreadTimeline(reason: 'send_ack');
           })
           .catchError((Object error, StackTrace stackTrace) {
-            DevLogSink.subchatRoute('mellon.subchat.send_error', {
-              'room_id': roomId,
-              'conversation_key': outboundThreadId == null
-                  ? roomId
-                  : '$roomId:thread:$outboundThreadId',
-              'thread_root_event_id': outboundThreadId,
-              'error': error.toString(),
-            });
+            DevLogSink.subchatRoute(
+              outboundIndependentConversation
+                  ? 'mellon.project_chat.send_error'
+                  : 'mellon.subchat.send_error',
+              {
+                'room_id': roomId,
+                'conversation_key': outboundThreadId == null
+                    ? roomId
+                    : '$roomId:thread:$outboundThreadId',
+                'thread_root_event_id': outboundThreadId,
+                'storage_mode': outboundIndependentConversation
+                    ? 'independent_room'
+                    : outboundThreadId == null
+                    ? 'room'
+                    : 'matrix_thread',
+                'thread_root_present': outboundThreadId != null,
+                'error_type': error.runtimeType.toString(),
+              },
+            );
             ErrorReporter(
               context,
               'Unable to send message',
@@ -3572,7 +3758,7 @@ class ChatController extends State<ChatPageWithRoom>
     );
     // Auto-fetch if we have no catalog at all, or only a partial catalog
     // (e.g., ai_stream.model gave us `current` but no provider/model list).
-    if (room.isDirectChat &&
+    if ((room.isDirectChat || isAgentConversationRoom(room)) &&
         !hasFullCatalog &&
         !ModelCatalog.wasAutoFetchAttempted(conversationKey)) {
       ModelCatalog.markAutoFetchAttempted(conversationKey);

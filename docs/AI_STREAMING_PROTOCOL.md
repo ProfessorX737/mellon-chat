@@ -42,20 +42,25 @@ snapshot messages for that response. Mellon Chat collapses older snapshots with
 the same response id and renders the newest one. Other Matrix clients still see
 ordinary text messages.
 
+For a v1 `org.mellonchat.agent_conversation` room, the room ID is the session
+boundary. Snapshot and media events must not include an `m.thread` relation or
+`thread_root_event_id`. Those fields remain optional compatibility metadata for
+legacy Matrix-thread subchats only.
+
+Model catalogue requests/responses currently use Matrix state events so they
+remain readable before timeline decryption. Matrix state is not end-to-end
+encrypted: model identifiers and routing metadata must be treated as
+homeserver-visible, and secrets must never be included in the catalogue.
+
 ```json
 {
   "type": "m.room.message",
   "content": {
     "msgtype": "m.text",
     "body": "Let me check the file...",
-    "m.relates_to": {
-      "rel_type": "m.thread",
-      "event_id": "$thread_root"
-    },
     "org.mellonchat.response": {
       "response_id": "answer-123",
       "sequence": 42,
-      "thread_root_event_id": "$thread_root",
       "kind": "snapshot",
       "status": "streaming"
     },

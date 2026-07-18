@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_html/html.dart' as html;
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
@@ -130,6 +131,10 @@ abstract class ClientManager {
       importantStateEvents: <String>{
         // To make room emotes work
         'im.ponies.room_emotes',
+        // Agent projects are spaces; each child room is one Codex/OpenAI
+        // conversation and carries an explicit room-scoped routing marker.
+        agentProjectStateType,
+        agentConversationStateType,
       },
       logLevel: kReleaseMode ? Level.warning : Level.verbose,
       database: await flutterMatrixSdkDatabaseBuilder(clientName),

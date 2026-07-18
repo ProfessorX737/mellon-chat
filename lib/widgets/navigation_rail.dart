@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
 
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -45,7 +46,7 @@ class SpacesNavigationRail extends StatelessWidget {
               .rateLimit(const Duration(seconds: 1)),
           builder: (context, _) {
             final allSpaces = client.rooms
-                .where((room) => room.isSpace)
+                .where((room) => room.isSpace && !isAgentProjectRoom(room))
                 .toList();
 
             return SizedBox(

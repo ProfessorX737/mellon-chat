@@ -1,4 +1,8 @@
-# Agent sub-chats design
+# Agent sub-chats design (legacy)
+
+> New agent chats use independent encrypted rooms grouped by a Matrix project
+> space. See [AGENT_PROJECTS_DESIGN.md](AGENT_PROJECTS_DESIGN.md). This document
+> describes the preserved Matrix-thread compatibility path only.
 
 Date: 2026-05-15
 

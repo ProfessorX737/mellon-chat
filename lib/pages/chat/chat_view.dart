@@ -76,6 +76,7 @@ class ChatView extends StatelessWidget {
           ),
         if (controller.selectedEvents.length == 1 &&
             controller.activeThreadId == null &&
+            controller.supportsThreads &&
             controller.room.canSendDefaultMessages)
           IconButton(
             icon: const Icon(Icons.message_outlined),

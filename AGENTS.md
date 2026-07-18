@@ -6,6 +6,29 @@ Keep `AGENTS.md` lean. Add only durable rules or facts that are likely to help
 future sessions, prefer short entries, and avoid archiving transient debugging
 details once the issue is resolved.
 
+## Daniel's OpenClaw Agent
+
+Daniel uses the OpenClaw `case-agent` (CASE), workspace
+`/Users/xavier/.openclaw/workspace-case`, and Matrix account label `case`. As of
+July 18, 2026, CASE's primary, sub-agent, heartbeat, and existing stored-session
+model overrides were set to `openai/gpt-5.6-sol`; Claude remains only as the
+per-agent fallback.
+
+For future CASE model upgrades, update all inheritance surfaces together:
+`models.providers.openai` plus `agents.defaults.models`, the CASE `model`,
+`subagents.model`, and `heartbeat.model`, and existing CASE session
+`modelOverride` / `providerOverride` values. Also update `CODEX_PROXY_MODELS` in
+`/Users/xavier/Library/LaunchAgents/ai.openclaw.openai-codex-api-proxy.plist`.
+A launchd `kickstart` does not reload changed plist environment variables; use
+`bootout` + `bootstrap`, then verify `/v1/models`,
+`openclaw models status --agent case-agent`, a live response's provider/model
+metadata, and `openclaw status --deep` Matrix health.
+
+Do not treat `openclaw agent --agent case-agent --session-id ...` as a
+disposable verification session: it still uses `agent:case-agent:main` and
+appends to Daniel's real main transcript. Prefer non-mutating checks, or remove
+the exact test records and restore prior session metadata afterward.
+
 ## Build And Release
 
 Use the repo-local FVM Flutter first:
@@ -266,15 +289,20 @@ Mellon Chat has a lightweight web debug-log loop for reproductions on the deploy
 - Receiver/server: `deploy/dev-log-server.mjs`
 - Browser endpoint: `POST /__mellon_debug_logs`
 - Local log file: `/tmp/mellon-chat/subchat-routing.jsonl`
-- Human view: `https://chat.mellon.chat/__mellon_debug_logs`
-- JSON view: `https://chat.mellon.chat/__mellon_debug_logs?format=json`
+- Human/JSON reads are intentionally local-only. The public endpoint accepts
+  sanitized browser `POST`s but returns `403` for `GET`.
 
 Useful local commands:
 
 ```sh
 tail -n 200 /tmp/mellon-chat/subchat-routing.jsonl
-curl -fsS 'http://127.0.0.1:8092/?format=json'
+docker exec mellon-chat-dev-log node -e \
+  'fetch("http://127.0.0.1:8092/?format=json").then(r => r.text()).then(console.log)'
 ```
+
+Because the receiver runs in a container, a host request to the loopback-bound
+port arrives from the container bridge and is deliberately denied. Read it from
+inside `mellon-chat-dev-log`, and keep log files/rotations mode `0600`.
 
 Default deployed logging is intentionally allowlisted so normal use is not too
 noisy. For a deep reproduction, open the app with `?debug_logs=verbose` to
@@ -282,20 +310,26 @@ include startup, route, timeline, and per-candidate hydration logs.
 
 ## Code Map For Agent/Subchat Work
 
+- `lib/ai_stream/agent_project.dart`: v2 agent project (`m.space`) and canonical
+  v1 independent-conversation room markers. New agent chats are encrypted child
+  rooms whose room ID is the OpenClaw/OpenAI session boundary; project spaces
+  are folders, never chat timelines. New routes must not include `?thread=`.
+- `lib/pages/chat_list/agent_project_list_item.dart`: project header and child
+  room UI. It uses already-synced state and must not automatically call
+  `getTimeline`, `getSpaceHierarchy`, or `getThreadRoots`; legacy roots load only
+  after an explicit user action.
 - `lib/ai_stream/agent_subchat.dart`: canonical helpers for subchat root metadata
   (`org.mellonchat.subchat`), the room account-data index
   (`org.mellonchat.agent_subchats`), archived local hides
   (`org.mellonchat.archived_subchats`), Matrix `getThreadRoots` merging, and
   active AI stream state per thread. Preserve manual `isTitleManual` titles and
   archive filtering when changing sidebar behavior.
-- `lib/pages/chat_list/agent_room_list_item.dart`: sidebar UI for agent room
-  rows and nested subchat rows. The inline new-subchat button sends a root
-  message with `buildAgentSubchatRootContent`, indexes it as `New subchat`, and
-  navigates to the new thread; rename, archive, and "save to sidebar" migration
-  behavior also live here.
-- `lib/pages/chat_list/chat_list_body.dart`: switches likely agent rooms to
-  `AgentRoomListItem` via `isLikelyAgentRoom` and routes subchat taps to
-  `/rooms/<room_id>?thread=<root_event_id>`.
+- `lib/pages/chat_list/agent_room_list_item.dart`: compatibility adapter for an
+  unmigrated agent DM. New task creates/opens a v2 project child room; parent
+  timeline and thread-root loading are explicit legacy actions only.
+- `lib/pages/chat_list/chat_list_body.dart`: groups project child rooms under
+  `AgentProjectListItem`, hides them from the top level only while their project
+  is present, and preserves legacy `?thread=` routes.
 - `lib/pages/chat/chat.dart`: `activeThreadId` comes from the route query,
   `conversationKey` is either the room id or `<room_id>:thread:<root_event_id>`,
   and sends pass Matrix `threadRootEventId` / `threadLastEventId`. Drafts,
@@ -309,6 +343,11 @@ include startup, route, timeline, and per-candidate hydration logs.
   display regressions. `integration_test/openclaw_mobile_smoke_test.dart`
   covers mobile history/send/reopen smoke when local test-account
   `--dart-define` values are available.
+
+Independent project-chat E2E must assert `activeThreadId == null`, no `thread`
+query or `m.thread` relation, zero parent timeline/thread-root requests, and
+separate room/session behavior across two chats. Preserve legacy thread routes
+for read compatibility; do not copy old encrypted history into new rooms.
 
 ## End-To-End Verification
 

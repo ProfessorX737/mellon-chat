@@ -194,7 +194,9 @@ class ChatEventList extends StatelessWidget {
                 scrollController: controller.scrollController,
                 colors: colors,
                 isCollapsed: isCollapsed,
-                enterThread: controller.activeThreadId == null
+                enterThread:
+                    controller.activeThreadId == null &&
+                        controller.supportsThreads
                     ? controller.enterThread
                     : null,
                 onExpand: canExpand

@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:fluffychat/ai_stream/agent_subchat.dart';
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_item.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -22,9 +23,9 @@ class AgentRoomListItem extends StatefulWidget {
   final bool activeChat;
   final String? activeThreadId;
   final String? filter;
-  final void Function() onTap;
   final void Function(BuildContext context)? onLongPress;
   final void Function(String threadId) onSubchatTap;
+  final void Function(String roomId) onProjectConversationTap;
 
   const AgentRoomListItem(
     this.room, {
@@ -33,8 +34,8 @@ class AgentRoomListItem extends StatefulWidget {
     this.activeChat = false,
     this.activeThreadId,
     this.filter,
-    required this.onTap,
     required this.onSubchatTap,
+    required this.onProjectConversationTap,
     this.onLongPress,
   });
 
@@ -47,6 +48,8 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
   Future<void>? _loadTimelineFuture;
   List<AgentSubchat> _serverSubchats = const [];
   final Set<String> _locallyArchivedSubchatIds = {};
+  bool _legacyLoadRequested = false;
+  String? _legacyLoadError;
 
   void _logTiming(String event, Map<String, Object?> fields) {
     DevLogSink.subchatTiming(event, {
@@ -60,7 +63,9 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
   @override
   void initState() {
     super.initState();
-    _loadTimelineFuture = _loadTimeline();
+    // Indexed legacy threads render immediately. Loading the parent timeline
+    // and `/threads` roots is an explicit compatibility action only.
+    _loadTimelineFuture = Future<void>.value();
   }
 
   @override
@@ -68,7 +73,9 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.room.id != widget.room.id) {
       _serverSubchats = const [];
-      _loadTimelineFuture = _loadTimeline();
+      _legacyLoadRequested = false;
+      _legacyLoadError = null;
+      _loadTimelineFuture = Future<void>.value();
     }
   }
 
@@ -87,29 +94,99 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
   }
 
   Future<void> _createSubchat() async {
-    final result = await showFutureLoadingDialog<String?>(
+    final watch = Stopwatch()..start();
+    DevLogSink.subchatRoute('mellon.project_chat.create_start', {
+      'legacy_room_id': widget.room.id,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+    });
+    final result = await showFutureLoadingDialog<CreatedAgentConversation>(
       context: context,
-      future: () => widget.room.sendEvent(
-        buildAgentSubchatRootContent(
-          agentUserId: widget.room.directChatMatrixID,
-        ),
-        type: EventTypes.Message,
-      ),
+      future: () async {
+        final project = await ensureAgentProjectForLegacyRoom(
+          legacyRoom: widget.room,
+          projectName: widget.room.getLocalizedDisplayname(),
+        );
+        return createAgentProjectConversation(project: project);
+      },
     );
-    final eventId = result.result;
-    if (eventId == null || !mounted) return;
-    await upsertAgentSubchatIndexEntry(
-      room: widget.room,
-      threadRootEventId: eventId,
-      title: defaultAgentSubchatTitle,
-      preview: defaultAgentSubchatTitle,
-      createdAt: DateTime.now().toUtc(),
-      updatedAt: DateTime.now().toUtc(),
-      canRename: true,
-      agentUserId: widget.room.directChatMatrixID,
-    );
-    if (!mounted) return;
-    widget.onSubchatTap(eventId);
+    final created = result.result;
+    if (created == null || !mounted) {
+      DevLogSink.subchatRoute('mellon.project_chat.create_error', {
+        'legacy_room_id': widget.room.id,
+        'elapsed_ms': watch.elapsedMilliseconds,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'error_type': result.error?.runtimeType.toString(),
+      });
+      return;
+    }
+    DevLogSink.subchatRoute('mellon.project_chat.create_done', {
+      'legacy_room_id': widget.room.id,
+      'project_room_id': agentConversationMetadataForRoom(
+        created.room,
+      )?.projectRoomId,
+      'conversation_room_id': created.room.id,
+      'elapsed_ms': watch.elapsedMilliseconds,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+      'space_linked': created.spaceLinked,
+      'agent_joined': created.agentJoined,
+    });
+    widget.onProjectConversationTap(created.room.id);
+  }
+
+  Future<void> _openProject() async {
+    final project = agentProjectForLegacyRoom(widget.room);
+    final archived = project == null
+        ? const <String>{}
+        : archivedAgentConversationIdsForProject(project);
+    final conversations = project == null
+        ? const <AgentProjectConversation>[]
+        : groupAgentProjectConversations(
+                project: project,
+                rooms: widget.room.client.rooms,
+              )?.conversations ??
+              const <AgentProjectConversation>[];
+    final available =
+        conversations
+            .where(
+              (conversation) =>
+                  !conversation.isLegacyRoom &&
+                  !archived.contains(conversation.room.id),
+            )
+            .toList()
+          ..sort(
+            (a, b) => b.room.latestEventReceivedTime.compareTo(
+              a.room.latestEventReceivedTime,
+            ),
+          );
+    if (available.isNotEmpty) {
+      widget.onProjectConversationTap(available.first.room.id);
+      return;
+    }
+    await _createSubchat();
+  }
+
+  Future<void> _loadLegacySubchats() async {
+    if (_legacyLoadRequested) return;
+    final future = _loadTimeline();
+    setState(() {
+      _legacyLoadRequested = true;
+      _legacyLoadError = null;
+      _loadTimelineFuture = future;
+    });
+    try {
+      await future;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _legacyLoadError = 'Could not load previous chats. Try again.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _legacyLoadRequested = false);
+    }
   }
 
   Future<void> _renameSubchat(AgentSubchat subchat) async {
@@ -196,7 +273,7 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
     if (result.error != null || !mounted) return;
     setState(() => _locallyArchivedSubchatIds.add(subchat.threadRootEventId));
     if (widget.activeThreadId == subchat.threadRootEventId) {
-      widget.onTap();
+      unawaited(_openProject());
     }
   }
 
@@ -223,6 +300,9 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
     _logTiming('mellon.subchat_timing.sidebar_timeline_start', {'limit': 150});
     try {
       _timeline?.cancelSubscriptions();
+      AgentProjectRequestDiagnostics.recordParentTimelineRequest(
+        widget.room.id,
+      );
       final timeline = await widget.room.getTimeline(
         limit: 150,
         onUpdate: _timelineUpdated,
@@ -243,13 +323,14 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
         'allow_new_event': timeline.allowNewEvent,
       });
       unawaited(_syncSubchatIndexFromTimeline(timeline));
-      unawaited(_loadServerSubchats());
+      await _loadServerSubchats();
     } catch (e) {
       _logTiming('mellon.subchat_timing.sidebar_timeline_error', {
         'elapsed_ms': watch.elapsedMilliseconds,
         'error': e.toString(),
       });
       if (mounted) setState(() => _timeline = null);
+      rethrow;
     }
   }
 
@@ -283,6 +364,7 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
         'error': e.toString(),
       });
       if (mounted) setState(() => _serverSubchats = const []);
+      rethrow;
     }
   }
 
@@ -395,13 +477,24 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
         widget.room.canSendDefaultMessages &&
         widget.room.membership == Membership.join &&
         (filter == null || filter.isEmpty || parentMatches);
-    final mainChatRunning =
-        timeline != null && hasActiveAiStreamForTimeline(timeline);
-    final parentTrailing = mainChatRunning || canCreateSubchat
+    final canLoadLegacy = !_legacyLoadRequested;
+    final parentTrailing = canLoadLegacy || canCreateSubchat
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (mainChatRunning) const _AgentRunningIndicator(),
+              if (canLoadLegacy)
+                IconButton(
+                  tooltip: _legacyLoadError == null
+                      ? 'Load previous chats'
+                      : 'Retry loading previous chats',
+                  iconSize: 18,
+                  onPressed: () => unawaited(_loadLegacySubchats()),
+                  icon: Icon(
+                    _legacyLoadError == null
+                        ? Icons.history_rounded
+                        : Icons.refresh_rounded,
+                  ),
+                ),
               if (canCreateSubchat)
                 _NewAgentSubchatButton(onPressed: _createSubchat),
             ],
@@ -415,9 +508,9 @@ class _AgentRoomListItemState extends State<AgentRoomListItem> {
           widget.room,
           space: widget.space,
           filter: parentMatches ? widget.filter : null,
-          onTap: widget.onTap,
+          onTap: () => unawaited(_openProject()),
           onLongPress: widget.onLongPress,
-          activeChat: widget.activeChat && widget.activeThreadId == null,
+          activeChat: widget.activeChat,
           suppressTypingText: isLikelyAgentRoom(widget.room),
           trailing: parentTrailing,
           separateTrailingSemantics: true,

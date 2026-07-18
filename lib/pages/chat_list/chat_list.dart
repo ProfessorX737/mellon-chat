@@ -11,11 +11,14 @@ import 'package:matrix/matrix.dart' as sdk;
 import 'package:matrix/matrix.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/dev_log_sink.dart';
+import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/utils/show_update_snackbar.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
@@ -81,6 +84,100 @@ class ChatListController extends State<ChatList>
   StreamSubscription? _intentFileStreamSubscription;
 
   StreamSubscription? _intentUriStreamSubscription;
+
+  StreamSubscription? _agentProjectSyncSubscription;
+  Client? _agentProjectClient;
+  AgentProjectIndex? _agentProjectIndex;
+  String? _lastAgentProjectReconciliationFingerprint;
+  ({AgentProjectIndex index, String fingerprint})?
+  _pendingAgentProjectReconciliation;
+  bool _agentProjectReconciliationRunning = false;
+
+  AgentProjectIndex agentProjectIndexFor(Client client) {
+    final cached = _agentProjectIndex;
+    if (identical(_agentProjectClient, client) && cached != null) return cached;
+    return AgentProjectIndex.fromRooms(client.rooms);
+  }
+
+  void _bindAgentProjectClient(Client client) {
+    if (identical(_agentProjectClient, client)) return;
+    unawaited(_agentProjectSyncSubscription?.cancel());
+    _agentProjectClient = client;
+    _lastAgentProjectReconciliationFingerprint = null;
+    _pendingAgentProjectReconciliation = null;
+    final index = AgentProjectIndex.fromRooms(client.rooms);
+    _agentProjectIndex = index;
+    _queueAgentProjectReconciliation(client, index);
+    _agentProjectSyncSubscription = client.onSync.stream
+        .where((sync) => sync.hasRoomUpdate)
+        .rateLimit(const Duration(seconds: 1))
+        .listen((_) {
+          if (!mounted || !identical(_agentProjectClient, client)) return;
+          final nextIndex = AgentProjectIndex.fromRooms(client.rooms);
+          setState(() => _agentProjectIndex = nextIndex);
+          _queueAgentProjectReconciliation(client, nextIndex);
+        });
+  }
+
+  void _queueAgentProjectReconciliation(
+    Client client,
+    AgentProjectIndex index,
+  ) {
+    if (!identical(_agentProjectClient, client)) return;
+    final fingerprint = index.reconciliationFingerprint;
+    if (fingerprint.isEmpty) {
+      _lastAgentProjectReconciliationFingerprint = null;
+      _pendingAgentProjectReconciliation = null;
+      return;
+    }
+    if (_lastAgentProjectReconciliationFingerprint == fingerprint) return;
+    _lastAgentProjectReconciliationFingerprint = fingerprint;
+    _pendingAgentProjectReconciliation = (
+      index: index,
+      fingerprint: fingerprint,
+    );
+    if (!_agentProjectReconciliationRunning) {
+      unawaited(_drainAgentProjectReconciliation(client));
+    }
+  }
+
+  Future<void> _drainAgentProjectReconciliation(Client client) async {
+    if (_agentProjectReconciliationRunning) return;
+    _agentProjectReconciliationRunning = true;
+    try {
+      while (mounted && identical(_agentProjectClient, client)) {
+        final pending = _pendingAgentProjectReconciliation;
+        if (pending == null) break;
+        _pendingAgentProjectReconciliation = null;
+        var reconciliationFailed = false;
+        for (final project in pending.index.projectsNeedingReconciliation) {
+          if (!mounted || !identical(_agentProjectClient, client)) return;
+          try {
+            await reconcileAgentProject(project);
+          } catch (error) {
+            reconciliationFailed = true;
+            DevLogSink.event('mellon.agent_project.reconcile_error', {
+              'error_type': error.runtimeType.toString(),
+            });
+          }
+        }
+        if (reconciliationFailed) {
+          if (_lastAgentProjectReconciliationFingerprint ==
+              pending.fingerprint) {
+            _lastAgentProjectReconciliationFingerprint = null;
+          }
+        }
+      }
+    } finally {
+      _agentProjectReconciliationRunning = false;
+      final currentClient = _agentProjectClient;
+      if (mounted &&
+          currentClient != null &&
+          _pendingAgentProjectReconciliation != null) {
+        unawaited(_drainAgentProjectReconciliation(currentClient));
+      }
+    }
+  }
 
   late ActiveFilter activeFilter;
 
@@ -405,10 +502,18 @@ class ChatListController extends State<ChatList>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindAgentProjectClient(Matrix.of(context).client);
+  }
+
+  @override
   void dispose() {
     _intentDataStreamSubscription?.cancel();
     _intentFileStreamSubscription?.cancel();
     _intentUriStreamSubscription?.cancel();
+    _agentProjectSyncSubscription?.cancel();
+    _pendingAgentProjectReconciliation = null;
     scrollController.removeListener(_onScroll);
     super.dispose();
   }

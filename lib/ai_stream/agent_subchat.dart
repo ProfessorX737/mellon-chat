@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:fluffychat/utils/matrix_sdk_extensions/display_event_extension.dart';
 
+import 'agent_project.dart';
 import 'ai_stream_model.dart';
 import 'mellon_response.dart';
 
@@ -691,6 +692,7 @@ Future<void> archiveAgentSubchat({
 }
 
 bool isLikelyAgentRoom(Room room) {
+  if (isAgentConversationRoom(room)) return true;
   final directUserId = room.directChatMatrixID?.toLowerCase();
   final lastEvent = room.lastEvent;
   if (lastEvent?.content['org.mellonchat.ai_stream'] != null ||
@@ -739,6 +741,7 @@ Future<List<AgentSubchat>> fetchServerAgentSubchats(
   String? nextBatch;
 
   for (var page = 0; page < maxPages; page++) {
+    AgentProjectRequestDiagnostics.recordThreadRootRequest(room.id);
     final response = await room.client.getThreadRoots(
       room.id,
       include: Include.all,

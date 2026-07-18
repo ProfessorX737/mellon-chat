@@ -5,7 +5,7 @@ extension WaitForExtension on WidgetTester {
   Future<void> waitFor(
     Finder finder, {
     Duration timeout = const Duration(seconds: 20),
-    bool skipPumpAndSettle = false,
+    Duration pollInterval = const Duration(milliseconds: 100),
   }) async {
     final end = DateTime.now().add(timeout);
 
@@ -14,10 +14,11 @@ extension WaitForExtension on WidgetTester {
         throw Exception('Timed out waiting for $finder');
       }
 
-      if (!skipPumpAndSettle) {
-        await pumpAndSettle();
-      }
-      await Future.delayed(const Duration(milliseconds: 100));
+      // Poll the concrete target instead of waiting for the entire application
+      // to become idle. Mellon Chat intentionally has persistent animations,
+      // timers, and sync work, so pumpAndSettle can never complete on otherwise
+      // healthy screens.
+      await pump(pollInterval);
     } while (finder.evaluate().isEmpty);
   }
 }

@@ -4,8 +4,8 @@
 
 Mellon Chat is a fork of FluffyChat (Flutter Matrix chat client) with AI assistant streaming features. The goal is ChatGPT-style rendering for bot messages: no avatar, no bubble, full-width layout, collapsible tool sections, streaming markdown, and rich text rendering.
 
-**Repo:** `/Users/xavier/mellon-chat` (GitHub: ProfessorX737/mellon-chat)
-**Stack:** Flutter web (CanvasKit), Matrix protocol, FVM Flutter 3.38.9
+**Repo:** `$REPO_ROOT`
+**Stack:** Flutter web (CanvasKit), Matrix protocol, FVM Flutter 3.41.1
 
 ---
 
@@ -85,8 +85,9 @@ Regular user messages still use the original `HtmlMessage` widget.
 
 **E2E test command:**
 ```bash
-cd /Users/xavier/mellon-chat
-PATH="/Users/xavier/bin:$PATH" fvm flutter drive \
+cd "$REPO_ROOT"
+export PATH="$REPO_ROOT/.fvm/flutter_sdk/bin:$PATH"
+flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/ai_demo_test.dart \
   -d chrome
@@ -94,7 +95,7 @@ PATH="/Users/xavier/bin:$PATH" fvm flutter drive \
 
 **Matrix simulator command:**
 ```bash
-cd /Users/xavier/mellon-chat
+cd "$REPO_ROOT"
 ./scripts/matrix_stream_simulator.sh [simple|tools|multi]
 ```
 
@@ -219,20 +220,17 @@ Currently all streaming goes into a single message via edits. Claude's API has n
 
 ## Matrix Setup
 
-- **Homeserver:** `localhost:6167` (conduwuit)
-- **Jarvis bot user:** `@jarvisbot:localhost`
-- **Jarvis token:** `7hDyuZ6OinkuDZQpvuY9afTVucSnuHB0`
-- **Test user:** `@aitest:localhost` (password: `aitest123`)
-- **Xavier test user:** `@xaviertest:localhost` (password: `testpass123`)
-- **Xavier DM room:** `!W130EiWtnl0qYCdSGlEnKJLrdBDGGFTVcVNHVBEIW4U`
-- **AI Test Room:** `!mIC5L4LazQVDvHt-slkLajaU8A7BIaf2pa_B9d_BGhI`
+Use the dedicated local Matrix test account and room configured through
+macOS Keychain plus a temporary mode-`0600` `--dart-define-from-file`.
+Never store homeserver credentials, access tokens, passwords, login identifiers,
+or private room IDs in this tracked document.
 
 ---
 
 ## Running Mellon Chat
 
 ```bash
-cd /Users/xavier/mellon-chat
+cd "$REPO_ROOT"
 fvm flutter run -d chrome --web-port=9000
 ```
 

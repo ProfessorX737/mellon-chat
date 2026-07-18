@@ -21,33 +21,37 @@ import 'extensions/wait_for.dart';
 /// bot's messages contain `org.mellonchat.ai_stream` metadata
 /// with a `model` field.
 ///
-/// Uses an unencrypted room (tars ↔ xaviertest) so messages are
-/// readable without E2E encryption setup.
+/// Uses a private, externally configured unencrypted fixture room so messages
+/// are readable without E2E encryption setup.
 ///
 /// Run:
 ///   fvm flutter drive \
 ///     --driver=test_driver/integration_test.dart \
 ///     --target=integration_test/model_pill_test.dart \
 ///     -d chrome \
-///     --dart-define=USER1_NAME=xaviertest \
-///     --dart-define=USER1_PW=fhiewa432 \
-///     --dart-define=HOMESERVER=localhost:6167
+///     --dart-define-from-file=/path/to/mode-0600-defines.json
+///
+/// The private define file must provide USER1_NAME, USER1_PW, HOMESERVER,
+/// MODEL_PILL_HOMESERVER_URL, MODEL_PILL_BOT_ACCESS_TOKEN, and
+/// MODEL_PILL_ROOM_ID. Never commit that file or print its values.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  // TARS bot — unencrypted DM room with xaviertest
-  const homeserverUrl = 'http://localhost:6167';
-  const botToken = '7l3nw5ybDgXuDjDXmhifed4ksyUWIupD';
-  const dmRoomId = '!RP0ly5MgQmT_kkFvFZRsaRc-Ct7D_NO4YQ2NNRiF2Gk';
+  const loginUsername = String.fromEnvironment('USER1_NAME');
+  const loginPassword = String.fromEnvironment('USER1_PW');
+  const loginHomeserver = String.fromEnvironment('HOMESERVER');
+  const homeserverUrl = String.fromEnvironment('MODEL_PILL_HOMESERVER_URL');
+  const botToken = String.fromEnvironment('MODEL_PILL_BOT_ACCESS_TOKEN');
+  const dmRoomId = String.fromEnvironment('MODEL_PILL_ROOM_ID');
   const testProvider = 'openai';
   const testModel = 'claude-opus-4-6';
 
-  /// Send a message as TARS with ai_stream model metadata.
+  /// Send a message as the configured bot with ai_stream model metadata.
   Future<bool> injectBotMessageWithModel() async {
     final client = HttpClient();
     try {
       final txnId = 'test_pill_${DateTime.now().millisecondsSinceEpoch}';
-      final encodedRoom = dmRoomId.replaceAll('!', '%21');
+      final encodedRoom = Uri.encodeComponent(dmRoomId);
       final req = await client.openUrl(
         'PUT',
         Uri.parse(
@@ -57,23 +61,25 @@ void main() {
       );
       req.headers.set('Authorization', 'Bearer $botToken');
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
-        'msgtype': 'm.text',
-        'body': 'Hello! I am using claude-opus-4-6.',
-        'org.mellonchat.ai_stream': {
-          'status': 'complete',
-          'model': {
-            'provider': testProvider,
-            'model': testModel,
+      req.write(
+        jsonEncode({
+          'msgtype': 'm.text',
+          'body': 'Hello! I am using claude-opus-4-6.',
+          'org.mellonchat.ai_stream': {
+            'status': 'complete',
+            'model': {'provider': testProvider, 'model': testModel},
           },
-        },
-      }));
+        }),
+      );
       final resp = await req.close();
       final body = jsonDecode(await resp.transform(utf8.decoder).join());
       return body['event_id'] != null;
-    } catch (e) {
+    } catch (error) {
       // ignore: avoid_print
-      print('Failed to inject bot message: $e');
+      print(
+        'Failed to inject bot message (${error.runtimeType}). '
+        'Check the private model-pill E2E configuration.',
+      );
       return false;
     } finally {
       client.close();
@@ -81,18 +87,45 @@ void main() {
   }
 
   setUpAll(() async {
+    final requiredDefines = <String, String>{
+      'USER1_NAME': loginUsername,
+      'USER1_PW': loginPassword,
+      'HOMESERVER': loginHomeserver,
+      'MODEL_PILL_HOMESERVER_URL': homeserverUrl,
+      'MODEL_PILL_BOT_ACCESS_TOKEN': botToken,
+      'MODEL_PILL_ROOM_ID': dmRoomId,
+    };
+    final missingDefines = requiredDefines.entries
+        .where((entry) => entry.value.trim().isEmpty)
+        .map((entry) => entry.key)
+        .toList();
+    if (missingDefines.isNotEmpty) {
+      throw StateError(
+        'Missing required model-pill E2E dart-defines: '
+        '${missingDefines.join(', ')}. Supply them through a private '
+        'mode-0600 --dart-define-from-file.',
+      );
+    }
+
     SharedPreferences.setMockInitialValues({
       'chat.fluffy.show_no_google': false,
     });
 
     // Inject a bot message with model metadata before the test
     final ok = await injectBotMessageWithModel();
+    if (!ok) {
+      throw StateError(
+        'Model-pill E2E setup could not inject its fixture event. Check the '
+        'private homeserver, room, and bot-token configuration.',
+      );
+    }
     // ignore: avoid_print
-    print('Bot message injection: ${ok ? "SUCCESS" : "FAILED"}');
+    print('Bot message injection: SUCCESS');
   });
 
-  testWidgets('Model pill shows correct model from ai_stream metadata',
-      (WidgetTester tester) async {
+  testWidgets('Model pill shows correct model from ai_stream metadata', (
+    WidgetTester tester,
+  ) async {
     app.main();
     await tester.ensureAppStartedHomescreen();
 
@@ -101,11 +134,14 @@ void main() {
     await tester.pumpAndSettle();
     await binding.takeScreenshot('model_pill_01_chat_list');
 
-    // The injected message should make the TARS DM room appear at the
-    // top of the chat list (most recent). Tap the first room.
+    // The injected message should make the configured fixture room appear at
+    // the top of the chat list (most recent). Tap the first room.
     final chatItems = find.byType(ListTile);
-    expect(chatItems, findsWidgets,
-        reason: 'Should have at least one chat room');
+    expect(
+      chatItems,
+      findsWidgets,
+      reason: 'Should have at least one chat room',
+    );
     await tester.tap(chatItems.first);
     await tester.pumpAndSettle();
 
@@ -134,12 +170,21 @@ void main() {
     final pillWidget = tester.widget<ModelPickerPill>(
       find.byType(ModelPickerPill),
     );
-    expect(pillWidget.currentSelection, isNotNull,
-        reason: 'Pill should have a model selection');
-    expect(pillWidget.currentSelection!.provider, equals(testProvider),
-        reason: 'Provider should be "$testProvider"');
-    expect(pillWidget.currentSelection!.model, equals(testModel),
-        reason: 'Model should be "$testModel"');
+    expect(
+      pillWidget.currentSelection,
+      isNotNull,
+      reason: 'Pill should have a model selection',
+    );
+    expect(
+      pillWidget.currentSelection!.provider,
+      equals(testProvider),
+      reason: 'Provider should be "$testProvider"',
+    );
+    expect(
+      pillWidget.currentSelection!.model,
+      equals(testModel),
+      reason: 'Model should be "$testModel"',
+    );
 
     // Verify the display label is visible
     expect(

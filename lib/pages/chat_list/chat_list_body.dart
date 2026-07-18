@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -5,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:fluffychat/ai_stream/agent_subchat.dart';
+import 'package:fluffychat/ai_stream/agent_project.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/agent_room_list_item.dart';
+import 'package:fluffychat/pages/chat_list/agent_project_list_item.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_item.dart';
 import 'package:fluffychat/pages/chat_list/client_chooser_button.dart';
@@ -16,8 +20,10 @@ import 'package:fluffychat/pages/chat_list/search_title.dart';
 import 'package:fluffychat/pages/chat_list/space_view.dart';
 import 'package:fluffychat/pages/chat_list/status_msg_list.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
+import 'package:fluffychat/utils/dev_log_sink.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
+import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import '../../config/themes.dart';
 import '../../widgets/adaptive_dialogs/user_dialog.dart';
 import '../../widgets/matrix.dart';
@@ -28,6 +34,53 @@ class ChatListViewBody extends StatelessWidget {
 
   const ChatListViewBody(this.controller, {super.key});
 
+  void _openConversation(BuildContext context, Room room) {
+    Matrix.of(context).setActiveClient(room.client);
+    final query = Uri(
+      queryParameters: {
+        if (room.client.userID != null) 'client': room.client.userID!,
+      },
+    ).query;
+    context.go('/rooms/${room.id}${query.isEmpty ? '' : '?$query'}');
+  }
+
+  Future<void> _createProjectConversation(
+    BuildContext context,
+    Room project,
+  ) async {
+    final watch = Stopwatch()..start();
+    DevLogSink.subchatRoute('mellon.project_chat.create_start', {
+      'project_room_id': project.id,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+    });
+    final result = await showFutureLoadingDialog<CreatedAgentConversation>(
+      context: context,
+      future: () => createAgentProjectConversation(project: project),
+    );
+    final created = result.result;
+    if (created == null || !context.mounted) {
+      DevLogSink.subchatRoute('mellon.project_chat.create_error', {
+        'project_room_id': project.id,
+        'elapsed_ms': watch.elapsedMilliseconds,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'error_type': result.error?.runtimeType.toString(),
+      });
+      return;
+    }
+    DevLogSink.subchatRoute('mellon.project_chat.create_done', {
+      'project_room_id': project.id,
+      'conversation_room_id': created.room.id,
+      'elapsed_ms': watch.elapsedMilliseconds,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+      'space_linked': created.spaceLinked,
+      'agent_joined': created.agentJoined,
+    });
+    _openConversation(context, created.room);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -37,7 +90,11 @@ class ChatListViewBody extends StatelessWidget {
 
     final client = Matrix.of(context).client;
     final activeSpace = controller.activeSpaceId;
-    if (activeSpace != null) {
+    final activeSpaceRoom = activeSpace == null
+        ? null
+        : client.getRoomById(activeSpace);
+    if (activeSpace != null &&
+        (activeSpaceRoom == null || !isAgentProjectRoom(activeSpaceRoom))) {
       return SpaceView(
         key: ValueKey(activeSpace),
         spaceId: activeSpace,
@@ -74,7 +131,24 @@ class ChatListViewBody extends StatelessWidget {
           .where((s) => s.hasRoomUpdate)
           .rateLimit(const Duration(seconds: 1)),
       builder: (context, _) {
-        final rooms = controller.filteredRooms;
+        final projectIndex = controller.agentProjectIndexFor(client);
+        final allProjectRoomIds = projectIndex.projectRoomIds;
+        final projectRooms = projectIndex.projects;
+        final groupedRoomIds = projectIndex.groupedRoomIds;
+        final filteredRooms = controller.filteredRooms;
+        final rooms = <Room>[
+          for (final project in projectRooms)
+            if (_projectMatchesActiveFilter(
+              projectIndex.groupForProject(project)!,
+              controller.activeFilter,
+            ))
+              project,
+          for (final room in filteredRooms)
+            if (!groupedRoomIds.contains(room.id) &&
+                !allProjectRoomIds.contains(room.id) &&
+                !isAgentConversationEncryptionUnavailable(room))
+              room,
+        ];
 
         return SafeArea(
           child: CustomScrollView(
@@ -111,33 +185,33 @@ class ChatListViewBody extends StatelessWidget {
                       title: L10n.of(context).users,
                       icon: const Icon(Icons.group_outlined),
                     ),
-                    AnimatedContainer(
+                    AnimatedSize(
                       clipBehavior: Clip.hardEdge,
-                      decoration: const BoxDecoration(),
-                      height:
-                          userSearchResult == null ||
-                              userSearchResult.results.isEmpty
-                          ? 0
-                          : 106,
                       duration: FluffyThemes.animationDuration,
                       curve: FluffyThemes.animationCurve,
-                      child: userSearchResult == null
-                          ? null
-                          : ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: userSearchResult.results.length,
-                              itemBuilder: (context, i) => _SearchItem(
-                                title:
-                                    userSearchResult.results[i].displayName ??
-                                    userSearchResult
-                                        .results[i]
-                                        .userId
-                                        .localpart ??
-                                    L10n.of(context).unknownDevice,
-                                avatar: userSearchResult.results[i].avatarUrl,
-                                onPressed: () => UserDialog.show(
-                                  context: context,
-                                  profile: userSearchResult.results[i],
+                      alignment: Alignment.topCenter,
+                      child:
+                          userSearchResult == null ||
+                              userSearchResult.results.isEmpty
+                          ? const SizedBox.shrink()
+                          : SizedBox(
+                              height: 106,
+                              child: ListView.builder(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: userSearchResult.results.length,
+                                itemBuilder: (context, i) => _SearchItem(
+                                  title:
+                                      userSearchResult.results[i].displayName ??
+                                      userSearchResult
+                                          .results[i]
+                                          .userId
+                                          .localpart ??
+                                      L10n.of(context).unknownDevice,
+                                  avatar: userSearchResult.results[i].avatarUrl,
+                                  onPressed: () => UserDialog.show(
+                                    context: context,
+                                    profile: userSearchResult.results[i],
+                                  ),
                                 ),
                               ),
                             ),
@@ -281,6 +355,71 @@ class ChatListViewBody extends StatelessWidget {
                   itemBuilder: (BuildContext context, int i) {
                     final room = rooms[i];
                     final space = spaceDelegateCandidates[room.id];
+                    final group = projectIndex.groupForProject(room);
+                    if (group != null) {
+                      return AgentProjectListItem(
+                        key: Key('agent_project_list_item_${room.id}'),
+                        group: group,
+                        activeRoomId: controller.activeChat,
+                        activeLegacyThreadId: activeThreadId,
+                        filter: filter,
+                        visibleConversationRoomIds:
+                            controller.activeFilter == ActiveFilter.unread
+                            ? group.conversations
+                                  .where(
+                                    (conversation) =>
+                                        !conversation.isLegacyRoom &&
+                                        conversation.room.isUnreadOrInvited &&
+                                        !archivedAgentConversationIdsForProject(
+                                          room,
+                                        ).contains(conversation.room.id),
+                                  )
+                                  .map((conversation) => conversation.room.id)
+                                  .toSet()
+                            : null,
+                        onCreateNew: () => unawaited(
+                          _createProjectConversation(context, room),
+                        ),
+                        onConversationTap: controller.onChatTap,
+                        onLegacyRoomTap: (legacyRoom) =>
+                            _openConversation(context, legacyRoom),
+                        onLegacyThreadTap: (legacyRoom, threadId) {
+                          Matrix.of(context).setActiveClient(legacyRoom.client);
+                          final query = Uri(
+                            queryParameters: {
+                              if (legacyRoom.client.userID != null)
+                                'client': legacyRoom.client.userID!,
+                              'thread': threadId,
+                            },
+                          ).query;
+                          context.go('/rooms/${legacyRoom.id}?$query');
+                        },
+                        onProjectLongPress: (context) =>
+                            controller.chatContextAction(room, context, space),
+                        onArchiveConversation: (conversation) async {
+                          await archiveAgentConversation(
+                            project: room,
+                            conversationRoomId: conversation.id,
+                          );
+                          if (context.mounted &&
+                              controller.activeChat == conversation.id) {
+                            context.go('/rooms');
+                          }
+                        },
+                      );
+                    }
+                    if (isAgentConversationRoom(room)) {
+                      return ChatListItem(
+                        room,
+                        space: space,
+                        key: Key('chat_list_item_${room.id}'),
+                        filter: filter,
+                        onTap: () => controller.onChatTap(room),
+                        onLongPress: (context) =>
+                            controller.chatContextAction(room, context, space),
+                        activeChat: controller.activeChat == room.id,
+                      );
+                    }
                     if (room.membership == Membership.join &&
                         isLikelyAgentRoom(room)) {
                       return AgentRoomListItem(
@@ -288,11 +427,18 @@ class ChatListViewBody extends StatelessWidget {
                         space: space,
                         key: Key('agent_chat_list_item_${room.id}'),
                         filter: filter,
-                        onTap: () => controller.onChatTap(room),
                         onLongPress: (context) =>
                             controller.chatContextAction(room, context, space),
                         activeChat: controller.activeChat == room.id,
                         activeThreadId: activeThreadId,
+                        onProjectConversationTap: (conversationRoomId) {
+                          final conversation = room.client.getRoomById(
+                            conversationRoomId,
+                          );
+                          if (conversation != null) {
+                            _openConversation(context, conversation);
+                          }
+                        },
                         onSubchatTap: (threadId) {
                           Matrix.of(context).setActiveClient(room.client);
                           final query = Uri(
@@ -324,6 +470,25 @@ class ChatListViewBody extends StatelessWidget {
       },
     );
   }
+
+  bool _projectMatchesActiveFilter(
+    AgentProjectConversationGroup group,
+    ActiveFilter activeFilter,
+  ) {
+    final archived = archivedAgentConversationIdsForProject(group.project);
+    return switch (activeFilter) {
+      ActiveFilter.allChats ||
+      ActiveFilter.messages ||
+      ActiveFilter.spaces => true,
+      ActiveFilter.groups => false,
+      ActiveFilter.unread => group.conversations.any(
+        (conversation) =>
+            !conversation.isLegacyRoom &&
+            conversation.room.isUnreadOrInvited &&
+            !archived.contains(conversation.room.id),
+      ),
+    };
+  }
 }
 
 class PublicRoomsHorizontalList extends StatelessWidget {
@@ -334,29 +499,32 @@ class PublicRoomsHorizontalList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final publicRooms = this.publicRooms;
-    return AnimatedContainer(
+    return AnimatedSize(
       clipBehavior: Clip.hardEdge,
-      decoration: const BoxDecoration(),
-      height: publicRooms == null || publicRooms.isEmpty ? 0 : 106,
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
-      child: publicRooms == null
-          ? null
-          : ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: publicRooms.length,
-              itemBuilder: (context, i) => _SearchItem(
-                title:
-                    publicRooms[i].name ??
-                    publicRooms[i].canonicalAlias?.localpart ??
-                    L10n.of(context).group,
-                avatar: publicRooms[i].avatarUrl,
-                onPressed: () => showAdaptiveDialog(
-                  context: context,
-                  builder: (c) => PublicRoomDialog(
-                    roomAlias:
-                        publicRooms[i].canonicalAlias ?? publicRooms[i].roomId,
-                    chunk: publicRooms[i],
+      alignment: Alignment.topCenter,
+      child: publicRooms == null || publicRooms.isEmpty
+          ? const SizedBox.shrink()
+          : SizedBox(
+              height: 106,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: publicRooms.length,
+                itemBuilder: (context, i) => _SearchItem(
+                  title:
+                      publicRooms[i].name ??
+                      publicRooms[i].canonicalAlias?.localpart ??
+                      L10n.of(context).group,
+                  avatar: publicRooms[i].avatarUrl,
+                  onPressed: () => showAdaptiveDialog(
+                    context: context,
+                    builder: (c) => PublicRoomDialog(
+                      roomAlias:
+                          publicRooms[i].canonicalAlias ??
+                          publicRooms[i].roomId,
+                      chunk: publicRooms[i],
+                    ),
                   ),
                 ),
               ),
