@@ -22,33 +22,47 @@ import 'package:fluffychat/widgets/matrix.dart';
 import 'extensions/default_flows.dart';
 import 'extensions/wait_for.dart';
 
-class _LegacyHistoryRequestRecorder extends http.BaseClient {
+class _ProjectRoomHistoryRequestRecorder extends http.BaseClient {
   final http.Client inner;
   final String legacyRoomId;
-  final List<String> forbiddenEndpoints = [];
+  final String projectRoomId;
+  final List<String> forbiddenContainerEndpoints = [];
+  final List<String> forwardMessageRoomIds = [];
 
-  _LegacyHistoryRequestRecorder({
+  _ProjectRoomHistoryRequestRecorder({
     required this.inner,
     required this.legacyRoomId,
+    required this.projectRoomId,
   });
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
-    final decodedPath = Uri.decodeFull(request.url.path);
+    final pathSegments = request.url.pathSegments;
+    final roomsIndex = pathSegments.lastIndexOf('rooms');
+    final roomId = roomsIndex >= 0 && roomsIndex + 1 < pathSegments.length
+        ? pathSegments[roomsIndex + 1]
+        : null;
     const historySegments = {
       'messages',
       'context',
       'relations',
       'threads',
       'event',
+      'hierarchy',
     };
-    if (decodedPath.contains(legacyRoomId) &&
-        request.url.pathSegments.any(historySegments.contains)) {
-      final endpoint = request.url.pathSegments.lastWhere(
-        historySegments.contains,
-        orElse: () => 'history',
+    final endpoint = pathSegments.lastWhere(
+      historySegments.contains,
+      orElse: () => '',
+    );
+    if (endpoint.isNotEmpty &&
+        (roomId == legacyRoomId || roomId == projectRoomId)) {
+      forbiddenContainerEndpoints.add(
+        '${request.method}:${roomId == legacyRoomId ? 'legacy' : 'project'}:'
+        '$endpoint',
       );
-      forbiddenEndpoints.add('${request.method}:$endpoint');
+    }
+    if (endpoint == 'messages' && request.url.queryParameters['dir'] == 'f') {
+      forwardMessageRoomIds.add(roomId ?? '<missing-room>');
     }
     return inner.send(request);
   }
@@ -104,7 +118,7 @@ void main() {
     Room? standaloneProject;
     Room? syntheticLegacyRoom;
     http.Client? originalHttpClient;
-    _LegacyHistoryRequestRecorder? historyRequestRecorder;
+    _ProjectRoomHistoryRequestRecorder? historyRequestRecorder;
     var testSucceeded = false;
 
     String sanitizeFailure(Object error) {
@@ -144,10 +158,23 @@ void main() {
     }
 
     void assertNoLegacyHistoryRequests(String stage) {
-      final requests = historyRequestRecorder?.forbiddenEndpoints ?? const [];
+      final recorder = historyRequestRecorder;
+      final requests = recorder?.forbiddenContainerEndpoints ?? const [];
       if (requests.isNotEmpty) {
         throw StateError(
-          '$stage: unexpected legacy history requests $requests',
+          '$stage: unexpected project/legacy history requests $requests',
+        );
+      }
+      final unexpectedForwardRooms =
+          recorder?.forwardMessageRoomIds
+              .where((roomId) => !createdRooms.containsKey(roomId))
+              .map((_) => '<non-conversation-room>')
+              .toList() ??
+          const <String>[];
+      if (unexpectedForwardRooms.isNotEmpty) {
+        throw StateError(
+          '$stage: forward pagination escaped the independent conversations '
+          '$unexpectedForwardRooms',
         );
       }
     }
@@ -542,9 +569,10 @@ void main() {
       );
       project = syncedStandaloneProject;
       originalHttpClient = client.httpClient;
-      historyRequestRecorder = _LegacyHistoryRequestRecorder(
+      historyRequestRecorder = _ProjectRoomHistoryRequestRecorder(
         inner: originalHttpClient,
         legacyRoomId: syntheticLegacyRoomId,
+        projectRoomId: standaloneProjectId,
       );
       client.httpClient = historyRequestRecorder;
       final search = find.descendant(
@@ -715,6 +743,8 @@ void main() {
       assertNoFlutterExceptions('forged_thread_route');
       assertNoLegacyHistoryRequests('forged_thread_route');
       await binding.takeScreenshot('${screenshotPrefix}_04_room_a_reopened');
+      await tester.pump(Duration.zero);
+      assertNoLegacyHistoryRequests('final_settled_state');
       testSucceeded = true;
     } finally {
       final cleanupFailures = <String>[];

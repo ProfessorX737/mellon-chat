@@ -317,6 +317,11 @@ class ChatController extends State<ChatPageWithRoom>
 
   Timeline? timeline;
   bool _historyRequestInFlight = false;
+  final AgentConversationFutureCatchUpCoordinator
+  _independentFutureCatchUpCoordinator =
+      AgentConversationFutureCatchUpCoordinator();
+  Timeline? _poisonedIndependentConversationTimeline;
+  String? _independentFutureCatchUpTargetEventId;
 
   String? activeThreadId;
 
@@ -469,6 +474,8 @@ class ChatController extends State<ChatPageWithRoom>
   final int _loadHistoryCount = 100;
   static const int _manualHistoryCount = 10;
   static const int _manualHistoryMaxRounds = 10;
+  static const int _independentFutureCatchUpPageSize = 10;
+  static const int _independentFutureCatchUpMaxRounds = 10;
 
   bool get historyRequestInFlight => _historyRequestInFlight;
 
@@ -783,19 +790,28 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void requestFuture() async {
-    final timeline = this.timeline;
-    if (timeline == null) return;
+    final initialTimeline = timeline;
+    if (initialTimeline == null) return;
     Logs().v('Requesting future...');
 
-    final mostRecentEvent = timeline.events.filterByVisibleInGui().firstOrNull;
+    final mostRecentEventId = initialTimeline.events
+        .filterByVisibleInGui()
+        .firstOrNull
+        ?.eventId;
 
-    await timeline.requestFuture(historyCount: _loadHistoryCount);
+    if (activeThreadId == null && isAgentConversationRoom(room)) {
+      await _catchUpIndependentConversationFuture(trigger: 'manual_future');
+    } else {
+      await initialTimeline.requestFuture(historyCount: _loadHistoryCount);
+    }
 
-    if (mostRecentEvent != null) {
-      setReadMarker(eventId: mostRecentEvent.eventId);
+    if (mostRecentEventId != null) {
+      setReadMarker(eventId: mostRecentEventId);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final index = timeline.events.filterByVisibleInGui().indexOf(
-          mostRecentEvent,
+        final currentTimeline = timeline;
+        if (currentTimeline == null) return;
+        final index = currentTimeline.events.filterByVisibleInGui().indexWhere(
+          (event) => event.eventId == mostRecentEventId,
         );
         if (index >= 0) {
           scrollController.scrollToIndex(
@@ -1525,6 +1541,372 @@ class ChatController extends State<ChatPageWithRoom>
     );
   }
 
+  bool _isActiveIndependentConversationTimeline(Timeline candidate) =>
+      mounted &&
+      activeThreadId == null &&
+      isAgentConversationRoom(room) &&
+      identical(timeline, candidate);
+
+  void _captureIndependentConversationBoundary() {
+    final eventId = room.lastEvent?.eventId;
+    if (eventId != null && eventId.isValidMatrixId) {
+      _independentFutureCatchUpTargetEventId = eventId;
+    }
+  }
+
+  bool _independentConversationBoundaryIsPresent(Timeline candidate) {
+    final eventId = _independentFutureCatchUpTargetEventId;
+    return eventId == null ||
+        candidate.events.any((event) => event.eventId == eventId);
+  }
+
+  Future<Timeline?> _recoverIndependentConversationTimeline({
+    required Timeline staleTimeline,
+    required String trigger,
+    required int requestAttempt,
+  }) async {
+    if (!_isActiveIndependentConversationTimeline(staleTimeline)) {
+      return null;
+    }
+    final recoveryWatch = Stopwatch()..start();
+    final recoveryRoom = room;
+    _logChatStartup('mellon.project_chat.future_catch_up_recovery_start', {
+      'trigger': trigger,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+      'request_attempt': requestAttempt,
+      'events_before': staleTimeline.events.length,
+      'visible_events_before': staleTimeline.events
+          .filterByVisibleInGui()
+          .length,
+      'was_requesting_future': staleTimeline.isRequestingFuture,
+      'can_request_future_before': staleTimeline.canRequestFuture,
+    });
+    try {
+      final replacement = await recoveryRoom.getTimeline(
+        onUpdate: updateView,
+        onInsert: onInsert,
+        onNewEvent: _onTimelineNewEvent,
+      );
+      if (!_isActiveIndependentConversationTimeline(staleTimeline)) {
+        replacement.cancelSubscriptions();
+        _logChatStartup('mellon.project_chat.future_catch_up_recovery_done', {
+          'trigger': trigger,
+          'storage_mode': 'independent_room',
+          'thread_root_present': false,
+          'request_attempt': requestAttempt,
+          'elapsed_ms': recoveryWatch.elapsedMilliseconds,
+          'finish_reason': 'scope_changed',
+          'atomic_swap': false,
+        });
+        return null;
+      }
+
+      // Install the fully-created room-local timeline before detaching the
+      // stale one, so the controller never exposes a missing timeline.
+      timeline = replacement;
+      _poisonedIndependentConversationTimeline = null;
+      staleTimeline.cancelSubscriptions();
+      replacement.requestKeys(onlineKeyBackupOnly: false);
+      _refreshBotRunningState();
+      if (mounted) setState(() {});
+      _logChatStartup('mellon.project_chat.future_catch_up_recovery_done', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'request_attempt': requestAttempt,
+        'elapsed_ms': recoveryWatch.elapsedMilliseconds,
+        'finish_reason': 'replaced',
+        'atomic_swap': true,
+        'old_timeline_cancelled': true,
+        'events_after': replacement.events.length,
+        'visible_events_after': replacement.events
+            .filterByVisibleInGui()
+            .length,
+        'allow_new_event_after': replacement.allowNewEvent,
+        'can_request_future_after': replacement.canRequestFuture,
+        'is_requesting_future_after': replacement.isRequestingFuture,
+      });
+      return replacement;
+    } catch (error, stackTrace) {
+      Logs().w(
+        'Unable to rebuild an independent agent conversation timeline',
+        error,
+        stackTrace,
+      );
+      _logChatStartup('mellon.project_chat.future_catch_up_recovery_error', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'request_attempt': requestAttempt,
+        'elapsed_ms': recoveryWatch.elapsedMilliseconds,
+        'error_type': error.runtimeType.toString(),
+        'stale_timeline_retained': true,
+      });
+      return null;
+    }
+  }
+
+  Future<void> _reconcileIndependentConversationBoundary({
+    required Timeline candidate,
+    required String trigger,
+  }) async {
+    final targetEventId = _independentFutureCatchUpTargetEventId;
+    if (targetEventId == null ||
+        !_isActiveIndependentConversationTimeline(candidate) ||
+        _independentConversationBoundaryIsPresent(candidate)) {
+      return;
+    }
+    final boundaryWatch = Stopwatch()..start();
+    try {
+      final event = await candidate.getEventById(targetEventId);
+      if (!_isActiveIndependentConversationTimeline(candidate)) return;
+      final outcome = event == null
+          ? 'not_found'
+          : _upsertTimelineEvent(candidate, event).name;
+      if (event != null) {
+        _refreshBotRunningState();
+        if (mounted) setState(() {});
+      }
+      _logChatStartup('mellon.project_chat.future_catch_up_boundary_done', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'elapsed_ms': boundaryWatch.elapsedMilliseconds,
+        'finish_reason': outcome,
+        'target_present_after': _independentConversationBoundaryIsPresent(
+          candidate,
+        ),
+      });
+    } catch (error, stackTrace) {
+      Logs().w(
+        'Unable to reconcile an independent conversation boundary event',
+        error,
+        stackTrace,
+      );
+      _logChatStartup('mellon.project_chat.future_catch_up_boundary_error', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'elapsed_ms': boundaryWatch.elapsedMilliseconds,
+        'error_type': error.runtimeType.toString(),
+      });
+    }
+  }
+
+  Future<void> _catchUpIndependentConversationFuture({
+    required String trigger,
+  }) async {
+    final initialTimeline = timeline;
+    if (!mounted ||
+        activeThreadId != null ||
+        !isAgentConversationRoom(room) ||
+        initialTimeline == null) {
+      return;
+    }
+    _captureIndependentConversationBoundary();
+
+    final existingCatchUp = _independentFutureCatchUpCoordinator
+        .coalescePendingTrigger();
+    if (existingCatchUp != null) {
+      try {
+        await existingCatchUp;
+      } catch (_) {
+        // The call that owns the shared request records the sanitized error.
+      }
+      return;
+    }
+
+    if (!initialTimeline.canRequestFuture &&
+        _independentConversationBoundaryIsPresent(initialTimeline)) {
+      return;
+    }
+
+    var catchUpTimeline = initialTimeline;
+
+    final watch = Stopwatch()..start();
+    final eventsBefore = catchUpTimeline.events.length;
+    final visibleEventsBefore = catchUpTimeline.events
+        .filterByVisibleInGui()
+        .length;
+    _logChatStartup('mellon.project_chat.future_catch_up_start', {
+      'trigger': trigger,
+      'storage_mode': 'independent_room',
+      'thread_root_present': false,
+      'history_count': _independentFutureCatchUpPageSize,
+      'max_rounds': _independentFutureCatchUpMaxRounds,
+      'events_before': eventsBefore,
+      'visible_events_before': visibleEventsBefore,
+      'allow_new_event_before': catchUpTimeline.allowNewEvent,
+      'can_request_future_before': catchUpTimeline.canRequestFuture,
+      'is_requesting_future_before': catchUpTimeline.isRequestingFuture,
+      'target_present_before': _independentConversationBoundaryIsPresent(
+        catchUpTimeline,
+      ),
+    });
+
+    try {
+      final result = await _independentFutureCatchUpCoordinator.run(
+        scopeIsActive: () =>
+            _isActiveIndependentConversationTimeline(catchUpTimeline),
+        canRequestFuture: () => catchUpTimeline.canRequestFuture,
+        progressMarker: () => (
+          timeline: identityHashCode(catchUpTimeline),
+          events: catchUpTimeline.events.length,
+          nextBatch: catchUpTimeline.chunk.nextBatch,
+          allowNewEvent: catchUpTimeline.allowNewEvent,
+        ),
+        requestFuture: () async {
+          if (identical(
+            _poisonedIndependentConversationTimeline,
+            catchUpTimeline,
+          )) {
+            final replacement = await _recoverIndependentConversationTimeline(
+              staleTimeline: catchUpTimeline,
+              trigger: '${trigger}_poisoned_retry',
+              requestAttempt: 0,
+            );
+            if (replacement == null) {
+              throw StateError('Independent conversation recovery failed');
+            }
+            catchUpTimeline = replacement;
+          }
+          await catchUpTimeline.requestFuture(
+            historyCount: _independentFutureCatchUpPageSize,
+          );
+        },
+        recoverAfterRequestError: (error, stackTrace, requestAttempt) async {
+          _poisonedIndependentConversationTimeline = catchUpTimeline;
+          final replacement = await _recoverIndependentConversationTimeline(
+            staleTimeline: catchUpTimeline,
+            trigger: trigger,
+            requestAttempt: requestAttempt,
+          );
+          if (replacement == null) return false;
+          catchUpTimeline = replacement;
+          return true;
+        },
+        needsFollowUp: () =>
+            _isActiveIndependentConversationTimeline(catchUpTimeline) &&
+            (catchUpTimeline.canRequestFuture ||
+                !_independentConversationBoundaryIsPresent(catchUpTimeline)),
+        reconcileBoundary: () async {
+          // A direct boundary upsert is not enough while the SDK remains at a
+          // fragmented cursor: later sync events would still be discarded.
+          // Rebuild from this same room's latest local timeline first.
+          if (catchUpTimeline.canRequestFuture) {
+            final replacement = await _recoverIndependentConversationTimeline(
+              staleTimeline: catchUpTimeline,
+              trigger: '${trigger}_live_edge_rebuild',
+              requestAttempt: 0,
+            );
+            if (replacement != null) catchUpTimeline = replacement;
+          }
+          await _reconcileIndependentConversationBoundary(
+            candidate: catchUpTimeline,
+            trigger: trigger,
+          );
+        },
+        onRoundDone: (round) {
+          _logChatStartup('mellon.project_chat.future_catch_up_round_done', {
+            'trigger': trigger,
+            'storage_mode': 'independent_room',
+            'thread_root_present': false,
+            'round': round.round,
+            'request_attempts': round.requestAttempts,
+            'recovery_attempts': round.recoveryAttempts,
+            'progressed': round.progressed,
+            'can_request_future': round.canRequestFuture,
+            'timeline_events': catchUpTimeline.events.length,
+            'visible_events': catchUpTimeline.events
+                .filterByVisibleInGui()
+                .length,
+            'target_present': _independentConversationBoundaryIsPresent(
+              catchUpTimeline,
+            ),
+          });
+        },
+        maxRounds: _independentFutureCatchUpMaxRounds,
+      );
+      final finalTimeline = catchUpTimeline;
+      final visibleEventsAfter = finalTimeline.events
+          .filterByVisibleInGui()
+          .length;
+      _logChatStartup('mellon.project_chat.future_catch_up_done', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'finish_reason': result.finishReason.name,
+        'elapsed_ms': watch.elapsedMilliseconds,
+        'history_count': _independentFutureCatchUpPageSize,
+        'max_rounds': _independentFutureCatchUpMaxRounds,
+        'fetch_rounds': result.fetchRounds,
+        'request_attempts': result.requestAttempts,
+        'recovery_attempts': result.recoveryAttempts,
+        'progress_rounds': result.progressRounds,
+        'stalled': result.stalled,
+        'coalesced_trigger': result.coalescedTrigger,
+        'follow_up_performed': result.followUpPerformed,
+        'pending_after_follow_up': result.pendingAfterFollowUp,
+        'scope_stayed_active': result.scopeStayedActive,
+        'events_before': eventsBefore,
+        'events_added': finalTimeline.events.length - eventsBefore,
+        'visible_events_before': visibleEventsBefore,
+        'visible_events_added': visibleEventsAfter - visibleEventsBefore,
+        'allow_new_event_after': finalTimeline.allowNewEvent,
+        'can_request_future_after': result.canRequestFuture,
+        'is_requesting_future_after': finalTimeline.isRequestingFuture,
+        'timeline_replaced': !identical(initialTimeline, finalTimeline),
+        'target_present_after': _independentConversationBoundaryIsPresent(
+          finalTimeline,
+        ),
+      });
+      if (_isActiveIndependentConversationTimeline(finalTimeline)) {
+        _refreshBotRunningState();
+        setState(() {});
+      }
+      if (_isActiveIndependentConversationTimeline(finalTimeline) &&
+          _independentConversationBoundaryIsPresent(finalTimeline)) {
+        _independentFutureCatchUpTargetEventId = null;
+      }
+      if (result.pendingAfterFollowUp &&
+          _isActiveIndependentConversationTimeline(finalTimeline) &&
+          (finalTimeline.canRequestFuture ||
+              !_independentConversationBoundaryIsPresent(finalTimeline))) {
+        unawaited(
+          (() async {
+            await Future<void>.delayed(Duration.zero);
+            await _catchUpIndependentConversationFuture(
+              trigger: 'coalesced_boundary_follow_up',
+            );
+          })(),
+        );
+      }
+    } catch (error, stackTrace) {
+      Logs().w(
+        'Unable to catch up an independent agent conversation timeline',
+        error,
+        stackTrace,
+      );
+      _logChatStartup('mellon.project_chat.future_catch_up_error', {
+        'trigger': trigger,
+        'storage_mode': 'independent_room',
+        'thread_root_present': false,
+        'elapsed_ms': watch.elapsedMilliseconds,
+        'history_count': _independentFutureCatchUpPageSize,
+        'max_rounds': _independentFutureCatchUpMaxRounds,
+        'events_before': eventsBefore,
+        'events_added': catchUpTimeline.events.length - eventsBefore,
+        'error_type': error.runtimeType.toString(),
+        'is_requesting_future_after': catchUpTimeline.isRequestingFuture,
+        'timeline_poisoned': identical(
+          _poisonedIndependentConversationTimeline,
+          catchUpTimeline,
+        ),
+      });
+    }
+  }
+
   void refreshActiveThread() {
     unawaited(_hydrateActiveThreadTimeline(reason: 'manual_refresh'));
   }
@@ -1532,7 +1914,17 @@ class ChatController extends State<ChatPageWithRoom>
   void _onTimelineNewEvent() {
     final threadId = activeThreadId;
     final timeline = this.timeline;
-    if (threadId == null || timeline == null) return;
+    if (timeline == null) return;
+    if (threadId == null) {
+      if (isAgentConversationRoom(room) && timeline.canRequestFuture) {
+        unawaited(
+          _catchUpIndependentConversationFuture(
+            trigger: 'timeline_new_event_fragmented',
+          ),
+        );
+      }
+      return;
+    }
 
     final insertedEventId = _lastInsertedTimelineEventId;
     final insertedEvent = insertedEventId == null
@@ -2482,6 +2874,19 @@ class ChatController extends State<ChatPageWithRoom>
               : 'missing_timeline',
         });
         return;
+      }
+      if (independentConversation) {
+        await _catchUpIndependentConversationFuture(trigger: 'initial_open');
+        if (!mounted || activeThreadId != initialThreadId || timeline == null) {
+          logProjectTerminal('mellon.project_chat.open_error', {
+            'reason': !mounted
+                ? 'unmounted_after_future_catch_up'
+                : activeThreadId != initialThreadId
+                ? 'thread_changed_after_future_catch_up'
+                : 'missing_timeline_after_future_catch_up',
+          });
+          return;
+        }
       }
       logStep('mellon.chat_startup.timeline_future_done', {
         'allow_new_event': timeline?.allowNewEvent,

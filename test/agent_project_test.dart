@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fluffychat/ai_stream/agent_project.dart';
@@ -1040,6 +1041,359 @@ void main() {
     expect(after.parentTimelineRequests - before.parentTimelineRequests, 1);
     expect(after.threadRootRequests - before.threadRootRequests, 1);
   });
+
+  test(
+    'future catch-up coalesces a boundary trigger into one follow-up',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+      final requestGate = Completer<void>();
+      var canRequestFuture = true;
+      var progress = 0;
+      var targetPresent = false;
+      var requests = 0;
+      var reconciliations = 0;
+
+      Future<void> requestFuture() async {
+        requests++;
+        await requestGate.future;
+        progress++;
+        canRequestFuture = false;
+      }
+
+      final first = coordinator.run(
+        scopeIsActive: () => true,
+        canRequestFuture: () => canRequestFuture,
+        progressMarker: () => progress,
+        requestFuture: requestFuture,
+        recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+        needsFollowUp: () => !targetPresent,
+        reconcileBoundary: () async {
+          reconciliations++;
+          targetPresent = true;
+        },
+        maxRounds: 10,
+      );
+      final second = coordinator.coalescePendingTrigger();
+
+      expect(identical(first, second), isTrue);
+      expect(coordinator.isRunning, isTrue);
+      expect(requests, 1);
+      requestGate.complete();
+
+      final result = await first;
+      expect(result.fetchRounds, 1);
+      expect(result.canRequestFuture, isFalse);
+      expect(result.coalescedTrigger, isTrue);
+      expect(result.followUpPerformed, isTrue);
+      expect(result.pendingAfterFollowUp, isFalse);
+      expect(reconciliations, 1);
+      expect(targetPresent, isTrue);
+      expect(
+        result.finishReason,
+        AgentConversationFutureCatchUpFinishReason.live,
+      );
+      expect(coordinator.isRunning, isFalse);
+      expect(coordinator.coalescePendingTrigger(), isNull);
+    },
+  );
+
+  test(
+    'future catch-up stops immediately when a round makes no progress',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+      var requests = 0;
+
+      final result = await coordinator.run(
+        scopeIsActive: () => true,
+        canRequestFuture: () => true,
+        progressMarker: () => 0,
+        requestFuture: () async {
+          requests++;
+        },
+        recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+        needsFollowUp: () => false,
+        reconcileBoundary: () async {},
+        maxRounds: 10,
+      );
+
+      expect(requests, 1);
+      expect(result.fetchRounds, 1);
+      expect(result.canRequestFuture, isTrue);
+      expect(result.stalled, isTrue);
+      expect(result.progressRounds, 0);
+      expect(
+        result.finishReason,
+        AgentConversationFutureCatchUpFinishReason.noProgress,
+      );
+    },
+  );
+
+  test('future catch-up keeps all pagination inside the round limit', () async {
+    final coordinator = AgentConversationFutureCatchUpCoordinator();
+    var progress = 0;
+
+    final result = await coordinator.run(
+      scopeIsActive: () => true,
+      canRequestFuture: () => true,
+      progressMarker: () => progress,
+      requestFuture: () async {
+        progress++;
+      },
+      recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+      needsFollowUp: () => true,
+      reconcileBoundary: () async {},
+      maxRounds: 3,
+    );
+
+    expect(progress, 3);
+    expect(result.fetchRounds, 3);
+    expect(
+      result.finishReason,
+      AgentConversationFutureCatchUpFinishReason.roundLimit,
+    );
+  });
+
+  test(
+    'a trigger during follow-up remains pending for reconciliation',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+      final reconciliationStarted = Completer<void>();
+      final reconciliationGate = Completer<void>();
+
+      final future = coordinator.run(
+        scopeIsActive: () => true,
+        canRequestFuture: () => false,
+        progressMarker: () => 0,
+        requestFuture: () async {},
+        recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+        needsFollowUp: () => true,
+        reconcileBoundary: () async {
+          reconciliationStarted.complete();
+          await reconciliationGate.future;
+        },
+        maxRounds: 10,
+      );
+
+      await reconciliationStarted.future;
+      expect(coordinator.coalescePendingTrigger(), same(future));
+      reconciliationGate.complete();
+      final result = await future;
+
+      expect(result.followUpPerformed, isTrue);
+      expect(result.pendingAfterFollowUp, isTrue);
+      expect(coordinator.coalescePendingTrigger(), isNull);
+    },
+  );
+
+  test(
+    'future catch-up stops when its independent-room scope changes',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+      var scopeIsActive = true;
+      var progress = 0;
+
+      final result = await coordinator.run(
+        scopeIsActive: () => scopeIsActive,
+        canRequestFuture: () => true,
+        progressMarker: () => progress,
+        requestFuture: () async {
+          progress++;
+          scopeIsActive = false;
+        },
+        recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+        needsFollowUp: () => false,
+        reconcileBoundary: () async {},
+        maxRounds: 10,
+      );
+
+      expect(result.fetchRounds, 1);
+      expect(result.scopeStayedActive, isFalse);
+      expect(
+        result.finishReason,
+        AgentConversationFutureCatchUpFinishReason.scopeChanged,
+      );
+    },
+  );
+
+  test(
+    'future catch-up retries after a successful timeline recovery',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+      var canRequestFuture = true;
+      var timelineGeneration = 0;
+      var requests = 0;
+      var recoveries = 0;
+
+      final result = await coordinator.run(
+        scopeIsActive: () => true,
+        canRequestFuture: () => canRequestFuture,
+        progressMarker: () => timelineGeneration,
+        requestFuture: () async {
+          requests++;
+          if (requests == 1) throw StateError('synthetic request failure');
+          canRequestFuture = false;
+        },
+        recoverAfterRequestError: (error, stackTrace, attempt) async {
+          recoveries++;
+          timelineGeneration++;
+          return true;
+        },
+        needsFollowUp: () => false,
+        reconcileBoundary: () async {},
+        maxRounds: 10,
+      );
+
+      expect(requests, 2);
+      expect(recoveries, 1);
+      expect(result.requestAttempts, 2);
+      expect(result.recoveryAttempts, 1);
+      expect(result.progressRounds, 1);
+      expect(
+        result.finishReason,
+        AgentConversationFutureCatchUpFinishReason.live,
+      );
+    },
+  );
+
+  test(
+    'future catch-up clears single-flight state after failed recovery',
+    () async {
+      final coordinator = AgentConversationFutureCatchUpCoordinator();
+
+      await expectLater(
+        coordinator.run(
+          scopeIsActive: () => true,
+          canRequestFuture: () => true,
+          progressMarker: () => 0,
+          requestFuture: () => Future<void>.error(StateError('test failure')),
+          recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+          needsFollowUp: () => false,
+          reconcileBoundary: () async {},
+          maxRounds: 1,
+        ),
+        throwsStateError,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(coordinator.isRunning, isFalse);
+
+      final recovered = await coordinator.run(
+        scopeIsActive: () => true,
+        canRequestFuture: () => false,
+        progressMarker: () => 0,
+        requestFuture: () async {},
+        recoverAfterRequestError: (error, stackTrace, attempt) async => false,
+        needsFollowUp: () => false,
+        reconcileBoundary: () async {},
+        maxRounds: 1,
+      );
+      expect(
+        recovered.finishReason,
+        AgentConversationFutureCatchUpFinishReason.alreadyLive,
+      );
+    },
+  );
+
+  test('fresh room timeline recovers Matrix requestFuture poison', () async {
+    final room = Room(
+      id: '!future-poison:example.invalid',
+      client: client,
+      roomAccountData: const {},
+    );
+    final poisoned = Timeline(
+      room: room,
+      chunk: TimelineChunk(
+        events: const [],
+        nextBatch: 'synthetic-future-token',
+      ),
+    );
+    var activeTimeline = poisoned;
+    final coordinator = AgentConversationFutureCatchUpCoordinator();
+
+    final result = await coordinator.run(
+      scopeIsActive: () => true,
+      canRequestFuture: () => activeTimeline.canRequestFuture,
+      progressMarker: () => (
+        timeline: identityHashCode(activeTimeline),
+        events: activeTimeline.events.length,
+        nextBatch: activeTimeline.chunk.nextBatch,
+      ),
+      requestFuture: () => activeTimeline.requestFuture(historyCount: 10),
+      recoverAfterRequestError: (error, stackTrace, attempt) async {
+        expect(poisoned.isRequestingFuture, isTrue);
+        final replacement = await room.getTimeline();
+        activeTimeline = replacement;
+        poisoned.cancelSubscriptions();
+        return true;
+      },
+      needsFollowUp: () => false,
+      reconcileBoundary: () async {},
+      maxRounds: 10,
+    );
+
+    expect(poisoned.isRequestingFuture, isTrue);
+    expect(activeTimeline, isNot(same(poisoned)));
+    expect(activeTimeline.isRequestingFuture, isFalse);
+    expect(activeTimeline.canRequestFuture, isFalse);
+    expect(result.requestAttempts, 2);
+    expect(result.recoveryAttempts, 1);
+    expect(
+      result.finishReason,
+      AgentConversationFutureCatchUpFinishReason.live,
+    );
+    activeTimeline.cancelSubscriptions();
+  });
+
+  test(
+    'fragmented Matrix timeline reports then drops a new sync event',
+    () async {
+      final room = Room(
+        id: '!fragmented-future:example.invalid',
+        client: client,
+        roomAccountData: const {},
+      );
+      final incoming = Event.fromJson({
+        'type': EventTypes.Message,
+        'content': {
+          'body': 'synthetic boundary event',
+          'msgtype': MessageTypes.Text,
+        },
+        'event_id': r'$fragmented-boundary',
+        'sender': '@agent:example.invalid',
+        'origin_server_ts': 1000,
+      }, room);
+      var callbackCount = 0;
+      String? boundaryObservedByCallback;
+      final fragmented = Timeline(
+        room: room,
+        chunk: TimelineChunk(
+          events: const [],
+          nextBatch: 'synthetic-future-token',
+        ),
+        onNewEvent: () {
+          callbackCount++;
+          boundaryObservedByCallback = room.lastEvent?.eventId;
+        },
+      );
+
+      // Client.handleSync updates Room.lastEvent before publishing the SDK's
+      // onTimelineEvent callback. Reproduce that ordering without involving a
+      // server: the real Timeline listener must report the callback and then
+      // reject insertion while its cursor is fragmented.
+      room.lastEvent = incoming;
+      client.onTimelineEvent.add(incoming);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(callbackCount, 1);
+      expect(boundaryObservedByCallback, incoming.eventId);
+      expect(room.lastEvent?.eventId, incoming.eventId);
+      expect(fragmented.canRequestFuture, isTrue);
+      expect(
+        fragmented.events.any((event) => event.eventId == incoming.eventId),
+        isFalse,
+      );
+      fragmented.cancelSubscriptions();
+    },
+  );
 
   test('duplicate archive keys merge without dropping future fields', () {
     final merged = mergeArchivedAgentConversationProjectKeys(

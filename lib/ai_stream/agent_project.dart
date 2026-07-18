@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
@@ -59,6 +60,363 @@ class AgentProjectRequestDiagnostics {
     return AgentProjectLegacyRequestSnapshot(
       parentTimelineRequests: _parentTimelines[legacyRoomId] ?? 0,
       threadRootRequests: _threadRoots[legacyRoomId] ?? 0,
+    );
+  }
+}
+
+enum AgentConversationFutureCatchUpFinishReason {
+  alreadyLive,
+  live,
+  scopeChanged,
+  noProgress,
+  roundLimit,
+}
+
+class AgentConversationFutureCatchUpRound {
+  final int round;
+  final int requestAttempts;
+  final int recoveryAttempts;
+  final bool progressed;
+  final bool canRequestFuture;
+
+  const AgentConversationFutureCatchUpRound({
+    required this.round,
+    required this.requestAttempts,
+    required this.recoveryAttempts,
+    required this.progressed,
+    required this.canRequestFuture,
+  });
+}
+
+class AgentConversationFutureCatchUpResult {
+  final int fetchRounds;
+  final int requestAttempts;
+  final int recoveryAttempts;
+  final int progressRounds;
+  final bool scopeStayedActive;
+  final bool canRequestFuture;
+  final bool stalled;
+  final bool coalescedTrigger;
+  final bool followUpPerformed;
+  final bool pendingAfterFollowUp;
+  final AgentConversationFutureCatchUpFinishReason finishReason;
+
+  const AgentConversationFutureCatchUpResult({
+    required this.fetchRounds,
+    required this.requestAttempts,
+    required this.recoveryAttempts,
+    required this.progressRounds,
+    required this.scopeStayedActive,
+    required this.canRequestFuture,
+    required this.stalled,
+    required this.coalescedTrigger,
+    required this.followUpPerformed,
+    required this.pendingAfterFollowUp,
+    required this.finishReason,
+  });
+}
+
+class _AgentConversationFutureCatchUpPass {
+  final int fetchRounds;
+  final int requestAttempts;
+  final int recoveryAttempts;
+  final int progressRounds;
+  final bool scopeStayedActive;
+  final bool canRequestFuture;
+  final bool stalled;
+  final AgentConversationFutureCatchUpFinishReason finishReason;
+
+  const _AgentConversationFutureCatchUpPass({
+    required this.fetchRounds,
+    required this.requestAttempts,
+    required this.recoveryAttempts,
+    required this.progressRounds,
+    required this.scopeStayedActive,
+    required this.canRequestFuture,
+    required this.stalled,
+    required this.finishReason,
+  });
+}
+
+/// Runs one bounded future-pagination loop and shares it across concurrent
+/// timeline callbacks.
+///
+/// The controller supplies the independent-room scope predicate. Keeping the
+/// coordinator unaware of Matrix rooms makes the single-flight and bound
+/// guarantees independently testable without ever consulting a project space,
+/// a legacy parent timeline, or Matrix thread roots.
+class AgentConversationFutureCatchUpCoordinator {
+  Future<AgentConversationFutureCatchUpResult>? _inFlight;
+  bool _pendingTrigger = false;
+
+  bool get isRunning => _inFlight != null;
+  Future<AgentConversationFutureCatchUpResult>? get inFlight => _inFlight;
+
+  /// Coalesces any number of timeline callbacks into one pending follow-up.
+  Future<AgentConversationFutureCatchUpResult>? coalescePendingTrigger() {
+    final current = _inFlight;
+    if (current != null) _pendingTrigger = true;
+    return current;
+  }
+
+  Future<AgentConversationFutureCatchUpResult> run({
+    required bool Function() scopeIsActive,
+    required bool Function() canRequestFuture,
+    required Object? Function() progressMarker,
+    required Future<void> Function() requestFuture,
+    required Future<bool> Function(
+      Object error,
+      StackTrace stackTrace,
+      int requestAttempt,
+    )
+    recoverAfterRequestError,
+    required bool Function() needsFollowUp,
+    required Future<void> Function() reconcileBoundary,
+    void Function(AgentConversationFutureCatchUpRound round)? onRoundDone,
+    required int maxRounds,
+  }) {
+    if (maxRounds <= 0) {
+      throw ArgumentError.value(maxRounds, 'maxRounds', 'must be positive');
+    }
+    final current = _inFlight;
+    if (current != null) {
+      _pendingTrigger = true;
+      return current;
+    }
+
+    _pendingTrigger = false;
+    final completer = Completer<AgentConversationFutureCatchUpResult>();
+    _inFlight = completer.future;
+    unawaited(
+      _drive(
+        completer: completer,
+        scopeIsActive: scopeIsActive,
+        canRequestFuture: canRequestFuture,
+        progressMarker: progressMarker,
+        requestFuture: requestFuture,
+        recoverAfterRequestError: recoverAfterRequestError,
+        needsFollowUp: needsFollowUp,
+        reconcileBoundary: reconcileBoundary,
+        onRoundDone: onRoundDone,
+        maxRounds: maxRounds,
+      ),
+    );
+    return completer.future;
+  }
+
+  Future<void> _drive({
+    required Completer<AgentConversationFutureCatchUpResult> completer,
+    required bool Function() scopeIsActive,
+    required bool Function() canRequestFuture,
+    required Object? Function() progressMarker,
+    required Future<void> Function() requestFuture,
+    required Future<bool> Function(
+      Object error,
+      StackTrace stackTrace,
+      int requestAttempt,
+    )
+    recoverAfterRequestError,
+    required bool Function() needsFollowUp,
+    required Future<void> Function() reconcileBoundary,
+    void Function(AgentConversationFutureCatchUpRound round)? onRoundDone,
+    required int maxRounds,
+  }) async {
+    try {
+      final result = await _run(
+        scopeIsActive: scopeIsActive,
+        canRequestFuture: canRequestFuture,
+        progressMarker: progressMarker,
+        requestFuture: requestFuture,
+        recoverAfterRequestError: recoverAfterRequestError,
+        needsFollowUp: needsFollowUp,
+        reconcileBoundary: reconcileBoundary,
+        onRoundDone: onRoundDone,
+        maxRounds: maxRounds,
+      );
+      if (identical(_inFlight, completer.future)) {
+        _inFlight = null;
+        _pendingTrigger = false;
+      }
+      completer.complete(result);
+    } catch (error, stackTrace) {
+      if (identical(_inFlight, completer.future)) {
+        _inFlight = null;
+        _pendingTrigger = false;
+      }
+      completer.completeError(error, stackTrace);
+    }
+  }
+
+  Future<AgentConversationFutureCatchUpResult> _run({
+    required bool Function() scopeIsActive,
+    required bool Function() canRequestFuture,
+    required Object? Function() progressMarker,
+    required Future<void> Function() requestFuture,
+    required Future<bool> Function(
+      Object error,
+      StackTrace stackTrace,
+      int requestAttempt,
+    )
+    recoverAfterRequestError,
+    required bool Function() needsFollowUp,
+    required Future<void> Function() reconcileBoundary,
+    void Function(AgentConversationFutureCatchUpRound round)? onRoundDone,
+    required int maxRounds,
+  }) async {
+    final firstPass = await _runPass(
+      scopeIsActive: scopeIsActive,
+      canRequestFuture: canRequestFuture,
+      progressMarker: progressMarker,
+      requestFuture: requestFuture,
+      recoverAfterRequestError: recoverAfterRequestError,
+      onRoundDone: onRoundDone,
+      startingRound: 0,
+      maxRounds: maxRounds,
+    );
+    var finalPass = firstPass;
+    var fetchRounds = firstPass.fetchRounds;
+    var requestAttempts = firstPass.requestAttempts;
+    var recoveryAttempts = firstPass.recoveryAttempts;
+    var progressRounds = firstPass.progressRounds;
+    final coalescedTrigger = _pendingTrigger;
+    var followUpPerformed = false;
+
+    if (scopeIsActive() && needsFollowUp()) {
+      followUpPerformed = true;
+      _pendingTrigger = false;
+      await Future<void>.delayed(Duration.zero);
+      final roundsRemaining = maxRounds - fetchRounds;
+      if (!firstPass.stalled && roundsRemaining > 0 && canRequestFuture()) {
+        final followUpPass = await _runPass(
+          scopeIsActive: scopeIsActive,
+          canRequestFuture: canRequestFuture,
+          progressMarker: progressMarker,
+          requestFuture: requestFuture,
+          recoverAfterRequestError: recoverAfterRequestError,
+          onRoundDone: onRoundDone,
+          startingRound: fetchRounds,
+          maxRounds: roundsRemaining,
+        );
+        finalPass = followUpPass;
+        fetchRounds += followUpPass.fetchRounds;
+        requestAttempts += followUpPass.requestAttempts;
+        recoveryAttempts += followUpPass.recoveryAttempts;
+        progressRounds += followUpPass.progressRounds;
+      }
+      if (scopeIsActive()) await reconcileBoundary();
+    }
+
+    final pendingAfterFollowUp = _pendingTrigger;
+    _pendingTrigger = false;
+    final scopeStayedActive = scopeIsActive();
+    final canStillRequestFuture = scopeStayedActive && canRequestFuture();
+    final finishReason = !scopeStayedActive
+        ? AgentConversationFutureCatchUpFinishReason.scopeChanged
+        : !canStillRequestFuture && firstPass.fetchRounds > 0
+        ? AgentConversationFutureCatchUpFinishReason.live
+        : finalPass.finishReason;
+    return AgentConversationFutureCatchUpResult(
+      fetchRounds: fetchRounds,
+      requestAttempts: requestAttempts,
+      recoveryAttempts: recoveryAttempts,
+      progressRounds: progressRounds,
+      scopeStayedActive: scopeStayedActive,
+      canRequestFuture: canStillRequestFuture,
+      stalled: firstPass.stalled || finalPass.stalled,
+      coalescedTrigger: coalescedTrigger,
+      followUpPerformed: followUpPerformed,
+      pendingAfterFollowUp: pendingAfterFollowUp,
+      finishReason: finishReason,
+    );
+  }
+
+  Future<_AgentConversationFutureCatchUpPass> _runPass({
+    required bool Function() scopeIsActive,
+    required bool Function() canRequestFuture,
+    required Object? Function() progressMarker,
+    required Future<void> Function() requestFuture,
+    required Future<bool> Function(
+      Object error,
+      StackTrace stackTrace,
+      int requestAttempt,
+    )
+    recoverAfterRequestError,
+    void Function(AgentConversationFutureCatchUpRound round)? onRoundDone,
+    required int startingRound,
+    required int maxRounds,
+  }) async {
+    var fetchRounds = 0;
+    var requestAttempts = 0;
+    var recoveryAttempts = 0;
+    var progressRounds = 0;
+    var stalled = false;
+    final scopeWasActiveInitially = scopeIsActive();
+    final requestedFutureInitially =
+        scopeWasActiveInitially && canRequestFuture();
+    while (scopeIsActive() && canRequestFuture() && fetchRounds < maxRounds) {
+      fetchRounds++;
+      final markerBefore = progressMarker();
+      var roundRequestAttempts = 0;
+      var roundRecoveryAttempts = 0;
+      for (var attempt = 1; attempt <= 2; attempt++) {
+        roundRequestAttempts++;
+        requestAttempts++;
+        try {
+          await requestFuture();
+          break;
+        } catch (error, stackTrace) {
+          roundRecoveryAttempts++;
+          recoveryAttempts++;
+          final recovered = await recoverAfterRequestError(
+            error,
+            stackTrace,
+            attempt,
+          );
+          if (!recovered || !scopeIsActive() || attempt == 2) rethrow;
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+      final progressed = progressMarker() != markerBefore;
+      if (progressed) progressRounds++;
+      final canRequestAfterRound = scopeIsActive() && canRequestFuture();
+      onRoundDone?.call(
+        AgentConversationFutureCatchUpRound(
+          round: startingRound + fetchRounds,
+          requestAttempts: roundRequestAttempts,
+          recoveryAttempts: roundRecoveryAttempts,
+          progressed: progressed,
+          canRequestFuture: canRequestAfterRound,
+        ),
+      );
+      if (!progressed && canRequestAfterRound) {
+        stalled = true;
+        break;
+      }
+      if (canRequestAfterRound && fetchRounds < maxRounds) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    final scopeStayedActive = scopeIsActive();
+    final canStillRequestFuture = scopeStayedActive && canRequestFuture();
+    final finishReason = !scopeWasActiveInitially || !scopeStayedActive
+        ? AgentConversationFutureCatchUpFinishReason.scopeChanged
+        : !requestedFutureInitially
+        ? AgentConversationFutureCatchUpFinishReason.alreadyLive
+        : stalled
+        ? AgentConversationFutureCatchUpFinishReason.noProgress
+        : !canStillRequestFuture
+        ? AgentConversationFutureCatchUpFinishReason.live
+        : AgentConversationFutureCatchUpFinishReason.roundLimit;
+    return _AgentConversationFutureCatchUpPass(
+      fetchRounds: fetchRounds,
+      requestAttempts: requestAttempts,
+      recoveryAttempts: recoveryAttempts,
+      progressRounds: progressRounds,
+      scopeStayedActive: scopeStayedActive,
+      canRequestFuture: canStillRequestFuture,
+      stalled: stalled,
+      finishReason: finishReason,
     );
   }
 }
