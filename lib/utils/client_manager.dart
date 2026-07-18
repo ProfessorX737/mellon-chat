@@ -136,6 +136,10 @@ abstract class ClientManager {
         agentProjectStateType,
         agentConversationStateType,
       },
+      // A project space is a non-chat container. Its canonical marker is a
+      // legitimate empty-state-key preview event and prevents Matrix's generic
+      // limited-timeline fallback from requesting `/messages` for the space.
+      roomPreviewLastEvents: <String>{agentProjectStateType},
       logLevel: kReleaseMode ? Level.warning : Level.verbose,
       database: await flutterMatrixSdkDatabaseBuilder(clientName),
       supportedLoginTypes: {

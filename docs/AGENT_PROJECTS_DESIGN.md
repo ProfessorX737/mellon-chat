@@ -83,6 +83,15 @@ stable agent sessions.
 3. Add the room as an `m.space.child`.
 4. Wait for the agent to join, then open the child room without a thread query.
 
+Room creation is not considered synchronized merely because the SDK can return
+a non-null room object. On slower devices the room can appear while its state is
+still being applied. Project creation waits for the space creation event and v2
+owner marker; conversation creation waits for its owner marker and encryption
+state. Both waits are driven by room-state/sync signals, are bounded, and emit
+sanitized hydration timing diagnostics. The project marker is also the space's
+non-chat preview event, preventing Matrix's generic limited-timeline fallback
+from requesting `/messages` for a container that deliberately has no transcript.
+
 Room creation and the space-child link are not one atomic Matrix operation.
 The child marker is authoritative recovery data: the sidebar groups a valid
 marked room under its referenced project even when the space edge failed, so a

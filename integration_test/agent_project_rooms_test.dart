@@ -547,16 +547,11 @@ void main() {
           ),
         ],
       );
-      standaloneProject =
-          client.getRoomById(standaloneProjectId) ??
-          Room(id: standaloneProjectId, client: client);
-      if (client.getRoomById(standaloneProjectId) == null) {
-        await client.waitForRoomInSync(standaloneProjectId, join: true);
-      }
-      final syncedStandaloneProject = client.getRoomById(standaloneProjectId);
-      if (syncedStandaloneProject == null) {
-        throw StateError('Standalone agent project did not arrive in sync');
-      }
+      standaloneProject = Room(id: standaloneProjectId, client: client);
+      final syncedStandaloneProject = await waitForAgentProjectRoomInSync(
+        client: client,
+        roomId: standaloneProjectId,
+      );
       standaloneProject = syncedStandaloneProject;
       expect(isAgentProjectRoom(syncedStandaloneProject), isTrue);
       expect(

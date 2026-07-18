@@ -1006,6 +1006,130 @@ bool isAgentProjectRoom(Room room) =>
 bool isAgentConversationRoom(Room room) =>
     !room.isSpace && agentConversationMetadataForRoom(room) != null;
 
+/// Waits until a newly created Matrix room has been fully hydrated, rather
+/// than treating the first non-null [Client.getRoomById] result as ready.
+///
+/// Matrix inserts a room into [Client.rooms] while the same sync is still
+/// applying its state. On slower devices that briefly exposes a valid room ID
+/// without the creation, routing, or encryption state required to classify an
+/// agent project/conversation. Listen to concrete room-state and sync progress
+/// signals and re-check the authoritative room object after each one.
+Future<Room> _waitForAgentRoomHydration({
+  required Client client,
+  required String roomId,
+  required String kind,
+  required bool Function(Room room) isReady,
+  void Function(Room room)? onReady,
+  required Duration timeout,
+}) async {
+  final stopwatch = Stopwatch()..start();
+  var relevantStateUpdates = 0;
+  var syncStatusUpdates = 0;
+  final initialRoom = client.getRoomById(roomId);
+  if (initialRoom != null && isReady(initialRoom)) {
+    onReady?.call(initialRoom);
+    return initialRoom;
+  }
+
+  DevLogSink.event('mellon.project_chat.room_hydration_wait_start', {
+    'room_id': roomId,
+    'kind': kind,
+    'had_room': initialRoom != null,
+    'timeout_ms': timeout.inMilliseconds,
+  });
+
+  final completer = Completer<Room>();
+  void checkReady() {
+    if (completer.isCompleted) return;
+    final room = client.getRoomById(roomId);
+    if (room != null && isReady(room)) {
+      onReady?.call(room);
+      completer.complete(room);
+    }
+  }
+
+  final stateSubscription = client.onRoomState.stream.listen((update) {
+    if (update.roomId != roomId) return;
+    relevantStateUpdates++;
+    checkReady();
+  });
+  final syncStatusSubscription = client.onSyncStatus.stream.listen((_) {
+    syncStatusUpdates++;
+    checkReady();
+  });
+
+  // Close the subscription/check race: the state may have completed between
+  // the initial fast path and installing the listeners above.
+  checkReady();
+  try {
+    final room = await completer.future.timeout(timeout);
+    DevLogSink.event('mellon.project_chat.room_hydration_wait_done', {
+      'room_id': roomId,
+      'kind': kind,
+      'elapsed_ms': stopwatch.elapsedMilliseconds,
+      'state_updates': relevantStateUpdates,
+      'sync_status_updates': syncStatusUpdates,
+    });
+    return room;
+  } on TimeoutException {
+    DevLogSink.event('mellon.project_chat.room_hydration_wait_timeout', {
+      'room_id': roomId,
+      'kind': kind,
+      'elapsed_ms': stopwatch.elapsedMilliseconds,
+      'state_updates': relevantStateUpdates,
+      'sync_status_updates': syncStatusUpdates,
+    });
+    rethrow;
+  } finally {
+    await stateSubscription.cancel();
+    await syncStatusSubscription.cancel();
+  }
+}
+
+/// Makes the owner-authored project marker the space's non-chat preview.
+///
+/// Matrix 6 automatically requests one `/messages` page when a limited room
+/// sync has no last event. A project space intentionally has no transcript, so
+/// its canonical empty-state-key marker is the authoritative preview event.
+/// Installing it while the same sync is still applying state prevents that
+/// generic history fallback without affecting independent child chats.
+bool useAgentProjectMarkerAsNonChatPreview(Room room) {
+  if (room.lastEvent != null || !isAgentProjectRoom(room)) return false;
+  final marker = room.getState(agentProjectStateType);
+  if (marker is! Event) return false;
+  room.lastEvent = marker;
+  DevLogSink.event('mellon.agent_project.non_chat_preview_ready', {
+    'project_room_id': room.id,
+    'source_kind': 'project_marker',
+  });
+  return true;
+}
+
+Future<Room> waitForAgentProjectRoomInSync({
+  required Client client,
+  required String roomId,
+  Duration timeout = const Duration(seconds: 30),
+}) => _waitForAgentRoomHydration(
+  client: client,
+  roomId: roomId,
+  kind: 'project',
+  isReady: isAgentProjectRoom,
+  onReady: useAgentProjectMarkerAsNonChatPreview,
+  timeout: timeout,
+);
+
+Future<Room> waitForAgentConversationRoomInSync({
+  required Client client,
+  required String roomId,
+  Duration timeout = const Duration(seconds: 30),
+}) => _waitForAgentRoomHydration(
+  client: client,
+  roomId: roomId,
+  kind: 'conversation',
+  isReady: isAgentConversationRoom,
+  timeout: timeout,
+);
+
 Room? agentProjectForLegacyRoom(Room legacyRoom) {
   final projects = agentProjectsForLegacyRoom(legacyRoom);
   return projects.isEmpty ? null : projects.first;
@@ -1309,16 +1433,11 @@ Future<Room> ensureAgentProjectForLegacyRoom({
   );
   late final Room project;
   try {
-    if (client.getRoomById(projectId) == null) {
-      await client
-          .waitForRoomInSync(projectId, join: true)
-          .timeout(roomSyncTimeout);
-    }
-    final syncedProject = client.getRoomById(projectId);
-    if (syncedProject == null || !isAgentProjectRoom(syncedProject)) {
-      throw StateError('Created agent project did not arrive in sync');
-    }
-    project = syncedProject;
+    project = await waitForAgentProjectRoomInSync(
+      client: client,
+      roomId: projectId,
+      timeout: roomSyncTimeout,
+    );
   } catch (error, stackTrace) {
     final cleanupFailures = await _cleanupFailedAgentProject(
       client: client,
@@ -1522,15 +1641,11 @@ Future<CreatedAgentConversation> createAgentProjectConversation({
   );
   var spaceLinkMayExist = false;
   try {
-    if (client.getRoomById(roomId) == null) {
-      await client
-          .waitForRoomInSync(roomId, join: true)
-          .timeout(roomSyncTimeout);
-    }
-    final conversation = client.getRoomById(roomId);
-    if (conversation == null || !isAgentConversationRoom(conversation)) {
-      throw StateError('Created agent conversation did not arrive in sync');
-    }
+    final conversation = await waitForAgentConversationRoomInSync(
+      client: client,
+      roomId: roomId,
+      timeout: roomSyncTimeout,
+    );
 
     var spaceLinked = true;
     try {

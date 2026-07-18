@@ -73,6 +73,95 @@ void main() {
     expect(state.content, isNot(contains('thread_root_event_id')));
   });
 
+  test('project hydration does not accept a non-null state stub', () async {
+    final originalRooms = client.rooms.toList();
+    final project = Room(
+      id: '!hydrating-project:example.invalid',
+      client: client,
+      membership: Membership.join,
+    );
+    client.rooms = [...originalRooms, project];
+    try {
+      var completed = false;
+      final hydrated = waitForAgentProjectRoomInSync(
+        client: client,
+        roomId: project.id,
+        timeout: const Duration(seconds: 2),
+      ).whenComplete(() => completed = true);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      _setState(project, EventTypes.RoomCreate, {
+        'type': RoomCreationTypes.mSpace,
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      final marker = Event(
+        originServerTs: DateTime.utc(2026, 7, 18),
+        type: agentProjectStateType,
+        content: buildAgentProjectStateEvent(
+          agentUserId: '@xavier2:example.invalid',
+          legacyRoomId: '!legacy:example.invalid',
+          createdAt: DateTime.utc(2026, 7, 18),
+        ).content,
+        room: project,
+        eventId: r'$hydrating-project-marker',
+        senderId: client.userID!,
+        stateKey: '',
+      );
+      project.setState(marker);
+
+      expect(await hydrated, same(project));
+      expect(completed, isTrue);
+      expect(project.lastEvent, same(marker));
+      expect(project.lastEvent?.type, agentProjectStateType);
+    } finally {
+      client.rooms = originalRooms;
+    }
+  });
+
+  test(
+    'conversation hydration waits for marker and encryption state',
+    () async {
+      final originalRooms = client.rooms.toList();
+      final conversation = Room(
+        id: '!hydrating-conversation:example.invalid',
+        client: client,
+        membership: Membership.join,
+      );
+      client.rooms = [...originalRooms, conversation];
+      try {
+        var completed = false;
+        final hydrated = waitForAgentConversationRoomInSync(
+          client: client,
+          roomId: conversation.id,
+          timeout: const Duration(seconds: 2),
+        ).whenComplete(() => completed = true);
+
+        _setState(conversation, EventTypes.RoomCreate, const {});
+        _setState(
+          conversation,
+          agentConversationStateType,
+          buildAgentConversationStateEvent(
+            projectRoomId: '!project:example.invalid',
+            agentUserId: '@xavier2:example.invalid',
+            createdAt: DateTime.utc(2026, 7, 18),
+          ).content,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(completed, isFalse);
+        _setState(conversation, EventTypes.Encryption, {
+          'algorithm': AlgorithmTypes.megolmV1AesSha2,
+        });
+
+        expect(await hydrated, same(conversation));
+        expect(completed, isTrue);
+      } finally {
+        client.rooms = originalRooms;
+      }
+    },
+  );
+
   test('conversation power levels grant only the model response state', () {
     final powerLevels = buildAgentConversationPowerLevels(
       creatorUserId: '@alice:example.invalid',
