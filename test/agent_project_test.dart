@@ -1672,6 +1672,71 @@ void main() {
     expect(legacyThreadTapCount, 0);
   });
 
+  testWidgets('conversation menu has separate stable semantics', (
+    tester,
+  ) async {
+    final project = _projectRoom(
+      client,
+      id: '!menu-project:example.invalid',
+      agentUserId: '@xavier2:example.invalid',
+    );
+    final conversation = _conversationRoom(
+      client,
+      id: '!menu-chat:example.invalid',
+      projectRoomId: project.id,
+      agentUserId: '@xavier2:example.invalid',
+    );
+    _setState(project, EventTypes.RoomName, {'name': 'Project'});
+    _setState(conversation, EventTypes.RoomName, {'name': 'Independent chat'});
+    _addSpaceChild(project, conversation.id, order: '01');
+    final group = AgentProjectIndex.fromRooms([
+      project,
+      conversation,
+    ]).groupForProject(project)!;
+    final store = await SharedPreferences.getInstance();
+    final semantics = tester.ensureSemantics();
+    var conversationTapCount = 0;
+
+    await tester.pumpWidget(
+      app.Matrix(
+        clients: [client],
+        store: store,
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: AgentProjectListItem(
+              group: group,
+              onCreateNew: () {},
+              onConversationTap: (_) => conversationTapCount++,
+              onLegacyRoomTap: (_) {},
+              onLegacyThreadTap: (_, _) {},
+              onArchiveConversation: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final identifier = 'mellon.sidebar.conversation.${conversation.id}.options';
+    final options = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.identifier == identifier,
+      description: 'Semantics identifier "$identifier"',
+    );
+    expect(options, findsOneWidget);
+    expect(tester.getSemantics(options).identifier, identifier);
+    expect(find.byTooltip('Chat options'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Chat options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Archive'), findsOneWidget);
+    expect(conversationTapCount, 0);
+
+    semantics.dispose();
+  });
+
   test('builders reject invalid Matrix identifiers', () {
     expect(
       () => buildAgentProjectStateEvent(agentUserId: 'xavier2'),

@@ -295,6 +295,8 @@ class _AgentProjectListItemState extends State<AgentProjectListItem> {
                   ? () => _renameConversation(room)
                   : null,
               onArchive: () => _archiveConversation(room),
+              semanticsIdentifier:
+                  'mellon.sidebar.conversation.${room.id}.options',
             ),
           ),
         if (showLegacyRoom)
@@ -414,60 +416,68 @@ class _ProjectChildTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppConfig.borderRadius),
           clipBehavior: Clip.hardEdge,
           color: active ? theme.colorScheme.surfaceContainer : null,
-          child: Semantics(
-            selected: active,
-            button: true,
-            enabled: true,
-            label: title,
-            onTap: onTap,
-            excludeSemantics: true,
-            child: ListTile(
-              dense: true,
-              visualDensity: const VisualDensity(vertical: -1),
-              contentPadding: const EdgeInsets.only(left: 12, right: 4),
-              onTap: onTap,
-              leading: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: active
-                      ? theme.colorScheme.surface
-                      : theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 15, color: previewColor),
-              ),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  selected: active,
+                  button: true,
+                  enabled: true,
+                  label: title,
+                  onTap: onTap,
+                  excludeSemantics: true,
+                  child: ListTile(
+                    dense: true,
+                    visualDensity: const VisualDensity(vertical: -1),
+                    contentPadding: const EdgeInsets.only(left: 12, right: 4),
+                    onTap: onTap,
+                    leading: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? theme.colorScheme.surface
+                            : theme.colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(icon, size: 15, color: previewColor),
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: active
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          updatedAt.localizedTimeShort(context),
+                          style: TextStyle(fontSize: 11, color: previewColor),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      [
+                        preview.isEmpty ? 'New chat' : preview,
+                        if (suffix != null) suffix!,
+                      ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      ),
+                      style: TextStyle(fontSize: 12, color: previewColor),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    updatedAt.localizedTimeShort(context),
-                    style: TextStyle(fontSize: 11, color: previewColor),
-                  ),
-                ],
+                ),
               ),
-              subtitle: Text(
-                [
-                  preview.isEmpty ? 'New chat' : preview,
-                  if (suffix != null) suffix!,
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: previewColor),
-              ),
-              trailing: menu,
-            ),
+              if (menu != null) menu!,
+            ],
           ),
         ),
       ),
@@ -478,30 +488,40 @@ class _ProjectChildTile extends StatelessWidget {
 class _ConversationMenu extends StatelessWidget {
   final VoidCallback? onRename;
   final VoidCallback onArchive;
+  final String semanticsIdentifier;
 
-  const _ConversationMenu({required this.onRename, required this.onArchive});
+  const _ConversationMenu({
+    required this.onRename,
+    required this.onArchive,
+    required this.semanticsIdentifier,
+  });
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    menuChildren: [
-      MenuItemButton(
-        leadingIcon: const Icon(Icons.edit_outlined),
-        onPressed: onRename,
-        child: const Text('Rename'),
-      ),
-      MenuItemButton(
-        leadingIcon: const Icon(Icons.archive_outlined),
-        onPressed: onArchive,
-        child: const Text('Archive'),
-      ),
-    ],
-    builder: (context, controller, child) => SizedBox.square(
-      dimension: 44,
-      child: IconButton(
-        tooltip: 'Chat options',
-        padding: EdgeInsets.zero,
-        icon: const Icon(Icons.more_vert, size: 20),
-        onPressed: controller.isOpen ? controller.close : controller.open,
+  Widget build(BuildContext context) => Semantics(
+    identifier: semanticsIdentifier,
+    container: true,
+    explicitChildNodes: true,
+    child: MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.edit_outlined),
+          onPressed: onRename,
+          child: const Text('Rename'),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.archive_outlined),
+          onPressed: onArchive,
+          child: const Text('Archive'),
+        ),
+      ],
+      builder: (context, controller, child) => SizedBox.square(
+        dimension: 44,
+        child: IconButton(
+          tooltip: 'Chat options',
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.more_vert, size: 20),
+          onPressed: controller.isOpen ? controller.close : controller.open,
+        ),
       ),
     ),
   );
