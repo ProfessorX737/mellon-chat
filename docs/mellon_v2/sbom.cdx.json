@@ -1,0 +1,4120 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:54eb1b94-0cfa-4c18-a6ee-cd9e43849d54",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "pkg:generic/mellon/mellon-chat-v2@0.1.0",
+      "group": "chat.mellon",
+      "name": "mellon-chat-v2",
+      "version": "0.1.0",
+      "purl": "pkg:generic/mellon/mellon-chat-v2@0.1.0"
+    },
+    "properties": [
+      {
+        "name": "mellon:protocolVersion",
+        "value": "1.0"
+      },
+      {
+        "name": "mellon:codexVersion",
+        "value": "0.144.6"
+      },
+      {
+        "name": "mellon:generatedDeterministically",
+        "value": "true"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/block-buffer@0.10.4",
+      "group": "crates.io",
+      "name": "block-buffer",
+      "version": "0.10.4",
+      "purl": "pkg:cargo/block-buffer@0.10.4",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cfg-if@1.0.0",
+      "group": "crates.io",
+      "name": "cfg-if",
+      "version": "1.0.0",
+      "purl": "pkg:cargo/cfg-if@1.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "baf1de4339761588bc0619e3cbc0120ee582ebb74b53b4efbf79117bd2da40fd"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cpufeatures@0.2.17",
+      "group": "crates.io",
+      "name": "cpufeatures",
+      "version": "0.2.17",
+      "purl": "pkg:cargo/cpufeatures@0.2.17",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/crypto-common@0.1.6",
+      "group": "crates.io",
+      "name": "crypto-common",
+      "version": "0.1.6",
+      "purl": "pkg:cargo/crypto-common@0.1.6",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1bfb12502f3fc46cca1bb51ac28df9d618d813cdc3d2f25b9fe775a34af26bb3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/digest@0.10.7",
+      "group": "crates.io",
+      "name": "digest",
+      "version": "0.10.7",
+      "purl": "pkg:cargo/digest@0.10.7",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/generic-array@0.14.7",
+      "group": "crates.io",
+      "name": "generic-array",
+      "version": "0.14.7",
+      "purl": "pkg:cargo/generic-array@0.14.7",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/itoa@1.0.15",
+      "group": "crates.io",
+      "name": "itoa",
+      "version": "1.0.15",
+      "purl": "pkg:cargo/itoa@1.0.15",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4a5f13b858c8d314ee3e8f639011f7ccefe71f97f96e50151fb991f267928e2c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/libc@0.2.171",
+      "group": "crates.io",
+      "name": "libc",
+      "version": "0.2.171",
+      "purl": "pkg:cargo/libc@0.2.171",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c19937216e9d3aa9956d9bb8dfc0b0c8beb6058fc4f7a4dc4d850edf86a237d6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/memchr@2.7.4",
+      "group": "crates.io",
+      "name": "memchr",
+      "version": "2.7.4",
+      "purl": "pkg:cargo/memchr@2.7.4",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "78ca9ab1a0babb1e7d5695e3530886289c18cf2f87ec19a575a0abdce112e3a3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/proc-macro2@1.0.94",
+      "group": "crates.io",
+      "name": "proc-macro2",
+      "version": "1.0.94",
+      "purl": "pkg:cargo/proc-macro2@1.0.94",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a31971752e70b8b2686d7e46ec17fb38dad4051d94024c88df49b667caea9c84"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/quote@1.0.40",
+      "group": "crates.io",
+      "name": "quote",
+      "version": "1.0.40",
+      "purl": "pkg:cargo/quote@1.0.40",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1885c039570dc00dcb4ff087a89e185fd56bae234ddc7f056a945bf36467248d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ryu@1.0.20",
+      "group": "crates.io",
+      "name": "ryu",
+      "version": "1.0.20",
+      "purl": "pkg:cargo/ryu@1.0.20",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "28d3b2b1366ec20994f1fd18c3c594f05c5dd4bc44d8bb0c1c632c8d6829481f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde_derive@1.0.219",
+      "group": "crates.io",
+      "name": "serde_derive",
+      "version": "1.0.219",
+      "purl": "pkg:cargo/serde_derive@1.0.219",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5b0276cf7f2c73365f7157c8123c21cd9a50fbbd844757af28ca1f5925fc2a00"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde_json@1.0.140",
+      "group": "crates.io",
+      "name": "serde_json",
+      "version": "1.0.140",
+      "purl": "pkg:cargo/serde_json@1.0.140",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "20068b6e96dc6c9bd23e01df8827e6c7e1f2fddd43c21810382803c136b99373"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde@1.0.219",
+      "group": "crates.io",
+      "name": "serde",
+      "version": "1.0.219",
+      "purl": "pkg:cargo/serde@1.0.219",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5f0e2c6ed6606019b4e29e69dbaba95b11854410e5347d525002456dbbb786b6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/sha2@0.10.9",
+      "group": "crates.io",
+      "name": "sha2",
+      "version": "0.10.9",
+      "purl": "pkg:cargo/sha2@0.10.9",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/syn@2.0.100",
+      "group": "crates.io",
+      "name": "syn",
+      "version": "2.0.100",
+      "purl": "pkg:cargo/syn@2.0.100",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b09a44accad81e1ba1cd74a32461ba89dee89095ba17b32f5d03683b1b1fc2a0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/typenum@1.18.0",
+      "group": "crates.io",
+      "name": "typenum",
+      "version": "1.18.0",
+      "purl": "pkg:cargo/typenum@1.18.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1dccffe3ce07af9386bfd29e80c0ab1a8205a2fc34e4bcd40364df902cfa8f3f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/unicode-ident@1.0.18",
+      "group": "crates.io",
+      "name": "unicode-ident",
+      "version": "1.0.18",
+      "purl": "pkg:cargo/unicode-ident@1.0.18",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5a5f39404a5da50712a4c1eecf25e90dd62b613502b7e925fd4e4d19b5c96512"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/version_check@0.9.5",
+      "group": "crates.io",
+      "name": "version_check",
+      "version": "0.9.5",
+      "purl": "pkg:cargo/version_check@0.9.5",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "registry+https://github.com/rust-lang/crates.io-index"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/flutter_driver@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "flutter_driver",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/flutter_driver@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/flutter_test@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "flutter_test",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/flutter_test@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct dev"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/flutter_web_plugins@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "flutter_web_plugins",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/flutter_web_plugins@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/flutter@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "flutter",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/flutter@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/fuchsia_remote_debug_protocol@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "fuchsia_remote_debug_protocol",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/fuchsia_remote_debug_protocol@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/integration_test@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "integration_test",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/integration_test@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct dev"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/dart/mellon_protocol_dart@0.1.0?source=path",
+      "group": "dart-sdk-or-workspace",
+      "name": "mellon_protocol_dart",
+      "version": "0.1.0",
+      "purl": "pkg:generic/dart/mellon_protocol_dart@0.1.0?source=path",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "path"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:generic/dart/sky_engine@0.0.0?source=sdk",
+      "group": "dart-sdk-or-workspace",
+      "name": "sky_engine",
+      "version": "0.0.0",
+      "purl": "pkg:generic/dart/sky_engine@0.0.0?source=sdk",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "sdk"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "pkg:generic/flutter/flutter@3.41.1",
+      "group": "flutter.dev",
+      "name": "flutter",
+      "version": "3.41.1",
+      "purl": "pkg:generic/flutter/flutter@3.41.1",
+      "properties": [
+        {
+          "name": "mellon:dartVersion",
+          "value": "3.11.0"
+        },
+        {
+          "name": "mellon:frameworkCommit",
+          "value": "582a0e7c5581dc0ca5f7bfd8662bb8db6f59d536"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/mellon/mellon_protocol@0.1.0",
+      "group": "chat.mellon",
+      "name": "mellon_protocol",
+      "version": "0.1.0",
+      "purl": "pkg:generic/mellon/mellon_protocol@0.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "workspace"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:generic/mellon/mellon-host-agent@0.1.0",
+      "group": "chat.mellon",
+      "name": "mellon-host-agent",
+      "version": "0.1.0",
+      "purl": "pkg:generic/mellon/mellon-host-agent@0.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "mellon:source",
+          "value": "workspace"
+        }
+      ]
+    },
+    {
+      "type": "framework",
+      "bom-ref": "pkg:generic/nodejs/node@22.22.0",
+      "group": "nodejs",
+      "name": "node",
+      "version": "22.22.0",
+      "purl": "pkg:generic/nodejs/node@22.22.0",
+      "properties": [
+        {
+          "name": "mellon:role",
+          "value": "control-plane-runtime"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:github/openai/codex@5d1fbf26c43abc65a203928b2e31561cb039e06d?tag=rust-v0.144.6",
+      "group": "openai",
+      "name": "codex-aarch64-apple-darwin",
+      "version": "0.144.6",
+      "purl": "pkg:github/openai/codex@5d1fbf26c43abc65a203928b2e31561cb039e06d?tag=rust-v0.144.6",
+      "properties": [
+        {
+          "name": "mellon:releaseArchiveSha256",
+          "value": "023590f828bc9507ac61132ee35e74d3c5d33fb5ba3e1ca4fc2e013a2f71a3d7"
+        },
+        {
+          "name": "mellon:sourceCommit",
+          "value": "5d1fbf26c43abc65a203928b2e31561cb039e06d"
+        },
+        {
+          "name": "mellon:license",
+          "value": "Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "80a3933d11a9d13ef806aa24f7bb8afc9169cfe4e9b09d6da6a92922cbde9cff"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/_fe_analyzer_shared@92.0.0",
+      "group": "pub.dev",
+      "name": "_fe_analyzer_shared",
+      "version": "92.0.0",
+      "purl": "pkg:pub/_fe_analyzer_shared@92.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5b7468c326d2f8a4f630056404ca0d291ade42918f4a3c6233618e724f39da8e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/analyzer@9.0.0",
+      "group": "pub.dev",
+      "name": "analyzer",
+      "version": "9.0.0",
+      "purl": "pkg:pub/analyzer@9.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "70e4b1ef8003c64793a9e268a551a82869a8a96f39deb73dea28084b0e8bf75e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/args@2.7.0",
+      "group": "pub.dev",
+      "name": "args",
+      "version": "2.7.0",
+      "purl": "pkg:pub/args@2.7.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d0481093c50b1da8910eb0bb301626d4d8eb7284aa739614d2b394ee09e3ea04"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/async@2.13.1",
+      "group": "pub.dev",
+      "name": "async",
+      "version": "2.13.1",
+      "purl": "pkg:pub/async@2.13.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e2eb0491ba5ddb6177742d2da23904574082139b07c1e33b8503b9f46f3e1a37"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/boolean_selector@2.1.2",
+      "group": "pub.dev",
+      "name": "boolean_selector",
+      "version": "2.1.2",
+      "purl": "pkg:pub/boolean_selector@2.1.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8aab1771e1243a5063b8b0ff68042d67334e3feab9e95b9490f9a6ebf73b42ea"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/characters@1.4.1",
+      "group": "pub.dev",
+      "name": "characters",
+      "version": "1.4.1",
+      "purl": "pkg:pub/characters@1.4.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "faf38497bda5ead2a8c7615f4f7939df04333478bf32e4173fcb06d428b5716b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/cli_config@0.2.0",
+      "group": "pub.dev",
+      "name": "cli_config",
+      "version": "0.2.0",
+      "purl": "pkg:pub/cli_config@0.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac20a183a07002b700f0c25e61b7ee46b23c309d76ab7b7640a028f18e4d99ec"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/clock@1.1.2",
+      "group": "pub.dev",
+      "name": "clock",
+      "version": "1.1.2",
+      "purl": "pkg:pub/clock@1.1.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fddb70d9b5277016c77a80201021d40a2247104d9f4aa7bab7157b7e3f05b84b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/code_assets@1.2.1",
+      "group": "pub.dev",
+      "name": "code_assets",
+      "version": "1.2.1",
+      "purl": "pkg:pub/code_assets@1.2.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bf394f466ba9205f1812a0433b392d6af280f155f56651eda7c18cc32ed493b8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/collection@1.19.1",
+      "group": "pub.dev",
+      "name": "collection",
+      "version": "1.19.1",
+      "purl": "pkg:pub/collection@1.19.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f5709ae4d3d59dd8f7cd309b4e023046b57d8a6c82130785d2b0e5868084e76"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/convert@3.1.2",
+      "group": "pub.dev",
+      "name": "convert",
+      "version": "3.1.2",
+      "purl": "pkg:pub/convert@3.1.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b30acd5944035672bc15c6b7a8b47d773e41e2f17de064350988c5d02adb1c68"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/coverage@1.15.0",
+      "group": "pub.dev",
+      "name": "coverage",
+      "version": "1.15.0",
+      "purl": "pkg:pub/coverage@1.15.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5da775aa218eaf2151c721b16c01c7676fbfdd99cebba2bf64e8b807a28ff94d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/cross_file@0.3.5%2B4",
+      "group": "pub.dev",
+      "name": "cross_file",
+      "version": "0.3.5+4",
+      "purl": "pkg:pub/cross_file@0.3.5%2B4",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "92c9c43c383bfa1c32079d3bc492d55d6d4318044b7b47edaff8971cbb555c51"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/crypto@3.0.7",
+      "group": "pub.dev",
+      "name": "crypto",
+      "version": "3.0.7",
+      "purl": "pkg:pub/crypto@3.0.7",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c8ea0233063ba03258fbcf2ca4d6dadfefe14f02fab57702265467a19f27fadf"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/dbus@0.7.14",
+      "group": "pub.dev",
+      "name": "dbus",
+      "version": "0.7.14",
+      "purl": "pkg:pub/dbus@0.7.14",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0ce9b0a839e6dee59a37a623d2fc26a35bbbe6404213e419b0d6411023d62645"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/fake_async@1.3.3",
+      "group": "pub.dev",
+      "name": "fake_async",
+      "version": "1.3.3",
+      "purl": "pkg:pub/fake_async@1.3.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5368f224a74523e8d2e7399ea1638b37aecfca824a3cc4dfdf77bf1fa905ac44"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/ffi@2.2.0",
+      "group": "pub.dev",
+      "name": "ffi",
+      "version": "2.2.0",
+      "purl": "pkg:pub/ffi@2.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6d7fd89431262d8f3125e81b50d3847a091d846eafcd4fdb88dd06f36d705a45"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/file_picker@10.3.10",
+      "group": "pub.dev",
+      "name": "file_picker",
+      "version": "10.3.10",
+      "purl": "pkg:pub/file_picker@10.3.10",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "57d9a1dd5063f85fa3107fb42d1faffda52fdc948cefd5fe5ea85267a5fc7343"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/file@7.0.1",
+      "group": "pub.dev",
+      "name": "file",
+      "version": "7.0.1",
+      "purl": "pkg:pub/file@7.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a3b4f84adafef897088c160faf7dfffb7696046cb13ae90b508c2cbc95d3b8d4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_lints@6.0.0",
+      "group": "pub.dev",
+      "name": "flutter_lints",
+      "version": "6.0.0",
+      "purl": "pkg:pub/flutter_lints@6.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct dev"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3105dc8492f6183fb076ccf1f351ac3d60564bff92e20bfc4af9cc1651f4e7e1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_plugin_android_lifecycle@2.0.35",
+      "group": "pub.dev",
+      "name": "flutter_plugin_android_lifecycle",
+      "version": "2.0.35",
+      "purl": "pkg:pub/flutter_plugin_android_lifecycle@2.0.35",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3854fe5e3bff0b113c658f260b90c95dea17c92db0f2addeac2e343dd9969785"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage_darwin@0.2.0",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage_darwin",
+      "version": "0.2.0",
+      "purl": "pkg:pub/flutter_secure_storage_darwin@0.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8878c25136a79def1668c75985e8e193d9d7d095453ec28730da0315dc69aee3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage_linux@3.0.1",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage_linux",
+      "version": "3.0.1",
+      "purl": "pkg:pub/flutter_secure_storage_linux@3.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5f35ddab43cf5c8215d2feb4ce1957851f28c5c37e6f04335066a0602087bf5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage_platform_interface@2.0.1",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage_platform_interface",
+      "version": "2.0.1",
+      "purl": "pkg:pub/flutter_secure_storage_platform_interface@2.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8ceea1223bee3c6ac1a22dabd8feefc550e4729b3675de4b5900f55afcb435d6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage_web@2.1.1",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage_web",
+      "version": "2.1.1",
+      "purl": "pkg:pub/flutter_secure_storage_web@2.1.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "073a62b3aeb866ab4ce795f960413948e51e5a42a9b0c8333b6daf5bb3208a1c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage_windows@4.1.0",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage_windows",
+      "version": "4.1.0",
+      "purl": "pkg:pub/flutter_secure_storage_windows@4.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b7c8e068875dfd46719ff57c90d8c459c87f2302ed6b00ff006b3c9fcad1613"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/flutter_secure_storage@10.0.0",
+      "group": "pub.dev",
+      "name": "flutter_secure_storage",
+      "version": "10.0.0",
+      "purl": "pkg:pub/flutter_secure_storage@10.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "da922f2aab2d733db7e011a6bcc4a825b844892d4edd6df83ff156b09a9b2e40"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/frontend_server_client@4.0.0",
+      "group": "pub.dev",
+      "name": "frontend_server_client",
+      "version": "4.0.0",
+      "purl": "pkg:pub/frontend_server_client@4.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f64a0333a82f30b0cca061bc3d143813a486dc086b574bfb233b7c1372427694"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/glob@2.1.3",
+      "group": "pub.dev",
+      "name": "glob",
+      "version": "2.1.3",
+      "purl": "pkg:pub/glob@2.1.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c3f1ee72c96f8f78935e18aa8cecced9ab132419e8625dc187e1c2408efc20de"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/go_router@17.0.1",
+      "group": "pub.dev",
+      "name": "go_router",
+      "version": "17.0.1",
+      "purl": "pkg:pub/go_router@17.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "eff94d2a6fc79fa8b811dde79c7549808c2346037ee107a1121b4a644c745f2a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/hooks@2.0.2",
+      "group": "pub.dev",
+      "name": "hooks",
+      "version": "2.0.2",
+      "purl": "pkg:pub/hooks@2.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9a62a50b50b769a737bc0a8ff381f333529df3ab746b2f6b02e83760231455ba"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/http_multi_server@3.2.2",
+      "group": "pub.dev",
+      "name": "http_multi_server",
+      "version": "3.2.2",
+      "purl": "pkg:pub/http_multi_server@3.2.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aa6199f908078bb1c5efb8d8638d4ae191aac11b311132c3ef48ce352fb52ef8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/http_parser@4.1.2",
+      "group": "pub.dev",
+      "name": "http_parser",
+      "version": "4.1.2",
+      "purl": "pkg:pub/http_parser@4.1.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "178d74305e7866013777bab2c3d8726205dc5a4dd935297175b19a23a2e66571"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/http@1.6.0",
+      "group": "pub.dev",
+      "name": "http",
+      "version": "1.6.0",
+      "purl": "pkg:pub/http@1.6.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/io@1.0.5",
+      "group": "pub.dev",
+      "name": "io",
+      "version": "1.0.5",
+      "purl": "pkg:pub/io@1.0.5",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dfd5a80599cf0165756e3181807ed3e77daf6dd4137caaad72d0b7931597650b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/jni_flutter@1.0.1",
+      "group": "pub.dev",
+      "name": "jni_flutter",
+      "version": "1.0.1",
+      "purl": "pkg:pub/jni_flutter@1.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b59e590786050b1cd866677dddaf76b1ade5e7bc751abe04b86e84d379d3ba6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/jni@1.0.0",
+      "group": "pub.dev",
+      "name": "jni",
+      "version": "1.0.0",
+      "purl": "pkg:pub/jni@1.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c2230682d5bc2362c1c9e8d3c7f406d9cbba23ab3f2e203a025dd47e0fb2e68f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/leak_tracker_flutter_testing@3.0.10",
+      "group": "pub.dev",
+      "name": "leak_tracker_flutter_testing",
+      "version": "3.0.10",
+      "purl": "pkg:pub/leak_tracker_flutter_testing@3.0.10",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1dbc140bb5a23c75ea9c4811222756104fbcd1a27173f0c34ca01e16bea473c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/leak_tracker_testing@3.0.2",
+      "group": "pub.dev",
+      "name": "leak_tracker_testing",
+      "version": "3.0.2",
+      "purl": "pkg:pub/leak_tracker_testing@3.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8d5a2d49f4a66b49744b23b018848400d23e54caf9463f4eb20df3eb8acb2eb1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/leak_tracker@11.0.2",
+      "group": "pub.dev",
+      "name": "leak_tracker",
+      "version": "11.0.2",
+      "purl": "pkg:pub/leak_tracker@11.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33e2e26bdd85a0112ec15400c8cbffea70d0f9c3407491f672a2fad47915e2de"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/lints@6.1.0",
+      "group": "pub.dev",
+      "name": "lints",
+      "version": "6.1.0",
+      "purl": "pkg:pub/lints@6.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct dev"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12f842a479589fea194fe5c5a3095abc7be0c1f2ddfa9a0e76aed1dbd26a87df"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/logging@1.3.0",
+      "group": "pub.dev",
+      "name": "logging",
+      "version": "1.3.0",
+      "purl": "pkg:pub/logging@1.3.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c8245ada5f1717ed44271ed1c26b8ce85ca3228fd2ffdb75468ab01979309d61"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/matcher@0.12.18",
+      "group": "pub.dev",
+      "name": "matcher",
+      "version": "0.12.18",
+      "purl": "pkg:pub/matcher@0.12.18",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "12956d0ad8390bbcc63ca2e1469c0619946ccb52809807067a7020d57e647aa6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/material_color_utilities@0.13.0",
+      "group": "pub.dev",
+      "name": "material_color_utilities",
+      "version": "0.13.0",
+      "purl": "pkg:pub/material_color_utilities@0.13.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9c337007e82b1889149c82ed242ed1cb24a66044e30979c44912381e9be4c48b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/meta@1.17.0",
+      "group": "pub.dev",
+      "name": "meta",
+      "version": "1.17.0",
+      "purl": "pkg:pub/meta@1.17.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/meta@1.19.0",
+      "group": "pub.dev",
+      "name": "meta",
+      "version": "1.19.0",
+      "purl": "pkg:pub/meta@1.19.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "307249ce4ff29d58a18e97f6345f539382eb9c9c29ecda628900f31de0443dd9"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/mime@2.0.0",
+      "group": "pub.dev",
+      "name": "mime",
+      "version": "2.0.0",
+      "purl": "pkg:pub/mime@2.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "41a20518f0cb1256669420fdba0cd90d21561e560ac240f26ef8322e45bb7ed6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/node_preamble@2.0.2",
+      "group": "pub.dev",
+      "name": "node_preamble",
+      "version": "2.0.2",
+      "purl": "pkg:pub/node_preamble@2.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6e7eac89047ab8a8d26cf16127b5ed26de65209847630400f9aefd7cd5c730db"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/objective_c@9.4.1",
+      "group": "pub.dev",
+      "name": "objective_c",
+      "version": "9.4.1",
+      "purl": "pkg:pub/objective_c@9.4.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6cb691c686fa2838c6deb34980d426145c2a5d537491cb83d463c33cdbc726ed"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/package_config@2.2.0",
+      "group": "pub.dev",
+      "name": "package_config",
+      "version": "2.2.0",
+      "purl": "pkg:pub/package_config@2.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f096c55ebb7deb7e384101542bfba8c52696c1b56fca2eb62827989ef2353bbc"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider_android@2.3.1",
+      "group": "pub.dev",
+      "name": "path_provider_android",
+      "version": "2.3.1",
+      "purl": "pkg:pub/path_provider_android@2.3.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "69cbd515a62b94d32a7944f086b2f82b4ac40a1d45bebfc00813a430ab2dabcd"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider_foundation@2.6.0",
+      "group": "pub.dev",
+      "name": "path_provider_foundation",
+      "version": "2.6.0",
+      "purl": "pkg:pub/path_provider_foundation@2.6.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2a376b7d6392d80cd3705782d2caa734ca4727776db0b6ec36ef3f1855197699"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider_linux@2.2.2",
+      "group": "pub.dev",
+      "name": "path_provider_linux",
+      "version": "2.2.2",
+      "purl": "pkg:pub/path_provider_linux@2.2.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "58c2005f147315b11e9b4a7bc889cd5203e250cba8e3f012dae259b4972b5c16"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider_platform_interface@2.1.3",
+      "group": "pub.dev",
+      "name": "path_provider_platform_interface",
+      "version": "2.1.3",
+      "purl": "pkg:pub/path_provider_platform_interface@2.1.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "484838772624c3a4b94f1e44a3e19897fee738f2d5c4ce448443b0417f7c9dda"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider_windows@2.3.0",
+      "group": "pub.dev",
+      "name": "path_provider_windows",
+      "version": "2.3.0",
+      "purl": "pkg:pub/path_provider_windows@2.3.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd6f00dbd873bfb70d0761682da2b3a2c2fccc2b9e84c495821639601d81afe7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path_provider@2.1.6",
+      "group": "pub.dev",
+      "name": "path_provider",
+      "version": "2.1.6",
+      "purl": "pkg:pub/path_provider@2.1.6",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a7f4874f987173da295a61c181b8ee71dab59b332a486b391babf26a1b884825"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/path@1.9.1",
+      "group": "pub.dev",
+      "name": "path",
+      "version": "1.9.1",
+      "purl": "pkg:pub/path@1.9.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "75cca69d1490965be98c73ceaea117e8a04dd21217b37b292c9ddbec0d955bc5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/petitparser@7.0.2",
+      "group": "pub.dev",
+      "name": "petitparser",
+      "version": "7.0.2",
+      "purl": "pkg:pub/petitparser@7.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "91bd59303e9f769f108f8df05e371341b15d59e995e6806aefab827b58336675"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/platform@3.1.6",
+      "group": "pub.dev",
+      "name": "platform",
+      "version": "3.1.6",
+      "purl": "pkg:pub/platform@3.1.6",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5d6b1b0036a5f331ebc77c850ebc8506cbc1e9416c27e59b439f917a902a4984"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/plugin_platform_interface@2.1.8",
+      "group": "pub.dev",
+      "name": "plugin_platform_interface",
+      "version": "2.1.8",
+      "purl": "pkg:pub/plugin_platform_interface@2.1.8",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4820fbfdb9478b1ebae27888254d445073732dae3d6ea81f0b7e06d5dedc3f02"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/pool@1.5.2",
+      "group": "pub.dev",
+      "name": "pool",
+      "version": "1.5.2",
+      "purl": "pkg:pub/pool@1.5.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "978783255c543aa3586a1b3c21f6e9d720eb315376a915872c61ef8b5c20177d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/process@5.0.5",
+      "group": "pub.dev",
+      "name": "process",
+      "version": "5.0.5",
+      "purl": "pkg:pub/process@5.0.5",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c6248e4526673988586e8c00bb22a49210c258dc91df5227d5da9748ecf79744"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/pub_semver@2.2.0",
+      "group": "pub.dev",
+      "name": "pub_semver",
+      "version": "2.2.0",
+      "purl": "pkg:pub/pub_semver@2.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "5bfcf68ca79ef689f8990d1160781b4bad40a3bd5e5218ad4076ddb7f4081585"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/record_use@0.6.0",
+      "group": "pub.dev",
+      "name": "record_use",
+      "version": "0.6.0",
+      "purl": "pkg:pub/record_use@0.6.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2551bd8eecfe95d14ae75f6021ad0248be5c27f138c2ec12fcb52b500b3ba1ed"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/shelf_packages_handler@3.0.2",
+      "group": "pub.dev",
+      "name": "shelf_packages_handler",
+      "version": "3.0.2",
+      "purl": "pkg:pub/shelf_packages_handler@3.0.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "89f967eca29607c933ba9571d838be31d67f53f6e4ee15147d5dc2934fee1b1e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/shelf_static@1.1.3",
+      "group": "pub.dev",
+      "name": "shelf_static",
+      "version": "1.1.3",
+      "purl": "pkg:pub/shelf_static@1.1.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c87c3875f91262785dade62d135760c2c69cb217ac759485334c5857ad89f6e3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/shelf_web_socket@3.0.0",
+      "group": "pub.dev",
+      "name": "shelf_web_socket",
+      "version": "3.0.0",
+      "purl": "pkg:pub/shelf_web_socket@3.0.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3632775c8e90d6c9712f883e633716432a27758216dfb61bd86a8321c0580925"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/shelf@1.4.2",
+      "group": "pub.dev",
+      "name": "shelf",
+      "version": "1.4.2",
+      "purl": "pkg:pub/shelf@1.4.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e7dd780a7ffb623c57850b33f43309312fc863fb6aa3d276a754bb299839ef12"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/source_map_stack_trace@2.1.2",
+      "group": "pub.dev",
+      "name": "source_map_stack_trace",
+      "version": "2.1.2",
+      "purl": "pkg:pub/source_map_stack_trace@2.1.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c0713a43e323c3302c2abe2a1cc89aa057a387101ebd280371d6a6c9fa68516b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/source_maps@0.10.13",
+      "group": "pub.dev",
+      "name": "source_maps",
+      "version": "0.10.13",
+      "purl": "pkg:pub/source_maps@0.10.13",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "190222579a448b03896e0ca6eca5998fa810fda630c1d65e2f78b3f638f54812"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/source_span@1.10.2",
+      "group": "pub.dev",
+      "name": "source_span",
+      "version": "1.10.2",
+      "purl": "pkg:pub/source_span@1.10.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "56a02f1f4cd1a2d96303c0144c93bd6d909eea6bee6bf5a0e0b685edbd4c47ab"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/stack_trace@1.12.1",
+      "group": "pub.dev",
+      "name": "stack_trace",
+      "version": "1.12.1",
+      "purl": "pkg:pub/stack_trace@1.12.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8b27215b45d22309b5cddda1aa2b19bdfec9df0e765f2de506401c071d38d1b1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/stream_channel@2.1.4",
+      "group": "pub.dev",
+      "name": "stream_channel",
+      "version": "2.1.4",
+      "purl": "pkg:pub/stream_channel@2.1.4",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "969e04c80b8bcdf826f8f16579c7b14d780458bd97f56d107d3950fdbeef059d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/string_scanner@1.4.1",
+      "group": "pub.dev",
+      "name": "string_scanner",
+      "version": "1.4.1",
+      "purl": "pkg:pub/string_scanner@1.4.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "921cd31725b72fe181906c6a94d987c78e3b98c2e205b397ea399d4054872b43"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/sync_http@0.3.1",
+      "group": "pub.dev",
+      "name": "sync_http",
+      "version": "0.3.1",
+      "purl": "pkg:pub/sync_http@0.3.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f0cd72eca000d2e026bcd6f990b81d0ca06022ef4e32fb257b30d3d1014a961"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/term_glyph@1.2.2",
+      "group": "pub.dev",
+      "name": "term_glyph",
+      "version": "1.2.2",
+      "purl": "pkg:pub/term_glyph@1.2.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7f554798625ea768a7518313e58f83891c7f5024f88e46e7182a4558850a4b8e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/test_api@0.7.9",
+      "group": "pub.dev",
+      "name": "test_api",
+      "version": "0.7.9",
+      "purl": "pkg:pub/test_api@0.7.9",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "93167629bfc610f71560ab9312acdda4959de4df6fac7492c89ff0d3886f6636"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/test_core@0.6.15",
+      "group": "pub.dev",
+      "name": "test_core",
+      "version": "0.6.15",
+      "purl": "pkg:pub/test_core@0.6.15",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "394f07d21f0f2255ec9e3989f21e54d3c7dc0e6e9dbce160e5a9c1a6be0e2943"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/test@1.29.0",
+      "group": "pub.dev",
+      "name": "test",
+      "version": "1.29.0",
+      "purl": "pkg:pub/test@1.29.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct dev"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "54c516bbb7cee2754d327ad4fca637f78abfc3cbcc5ace83b3eda117e42cd71a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/typed_data@1.4.0",
+      "group": "pub.dev",
+      "name": "typed_data",
+      "version": "1.4.0",
+      "purl": "pkg:pub/typed_data@1.4.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f9049c039ebfeb4cf7a7104a675823cd72dba8297f264b6637062516699fa006"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_android@6.3.30",
+      "group": "pub.dev",
+      "name": "url_launcher_android",
+      "version": "6.3.30",
+      "purl": "pkg:pub/url_launcher_android@6.3.30",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "17bc677f0b301615530dd1d67e0a9828cafa2d0b6b6eae4cd3679b7eac4a273c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_ios@6.4.1",
+      "group": "pub.dev",
+      "name": "url_launcher_ios",
+      "version": "6.4.1",
+      "purl": "pkg:pub/url_launcher_ios@6.4.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "580fe5dfb51671ae38191d316e027f6b76272b026370708c2d898799750a02b0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_linux@3.2.2",
+      "group": "pub.dev",
+      "name": "url_launcher_linux",
+      "version": "3.2.2",
+      "purl": "pkg:pub/url_launcher_linux@3.2.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d5e14138b3bc193a0f63c10a53c94b91d399df0512b1f29b94a043db7482384a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_macos@3.2.5",
+      "group": "pub.dev",
+      "name": "url_launcher_macos",
+      "version": "3.2.5",
+      "purl": "pkg:pub/url_launcher_macos@3.2.5",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "368adf46f71ad3c21b8f06614adb38346f193f3a59ba8fe9a2fd74133070ba18"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_platform_interface@2.3.2",
+      "group": "pub.dev",
+      "name": "url_launcher_platform_interface",
+      "version": "2.3.2",
+      "purl": "pkg:pub/url_launcher_platform_interface@2.3.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "552f8a1e663569be95a8190206a38187b531910283c3e982193e4f2733f01029"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_web@2.4.3",
+      "group": "pub.dev",
+      "name": "url_launcher_web",
+      "version": "2.4.3",
+      "purl": "pkg:pub/url_launcher_web@2.4.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85c81589622fbc87c1c683aaea164d3604a7777495a79d91e39ffcdec39ddb34"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher_windows@3.1.5",
+      "group": "pub.dev",
+      "name": "url_launcher_windows",
+      "version": "3.1.5",
+      "purl": "pkg:pub/url_launcher_windows@3.1.5",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "712c70ab1b99744ff066053cbe3e80c73332b38d46e5e945c98689b2e66fc15f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/url_launcher@6.3.2",
+      "group": "pub.dev",
+      "name": "url_launcher",
+      "version": "6.3.2",
+      "purl": "pkg:pub/url_launcher@6.3.2",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f6a7e5c4835bb4e3026a04793a4199ca2d14c739ec378fdfe23fc8075d0439f8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/vector_math@2.2.0",
+      "group": "pub.dev",
+      "name": "vector_math",
+      "version": "2.2.0",
+      "purl": "pkg:pub/vector_math@2.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d530bd74fea330e6e364cda7a85019c434070188383e1cd8d9777ee586914c5b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/vm_service@15.2.0",
+      "group": "pub.dev",
+      "name": "vm_service",
+      "version": "15.2.0",
+      "purl": "pkg:pub/vm_service@15.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0016aef94fc66495ac78af5859181e3f3bf2026bd8eecc72b9565601e19ab360"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/watcher@1.2.0",
+      "group": "pub.dev",
+      "name": "watcher",
+      "version": "1.2.0",
+      "purl": "pkg:pub/watcher@1.2.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f52385d4f73589977c80797e60fe51014f7f2b957b5e9a62c3f6ada439889249"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/web_socket_channel@3.0.3",
+      "group": "pub.dev",
+      "name": "web_socket_channel",
+      "version": "3.0.3",
+      "purl": "pkg:pub/web_socket_channel@3.0.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d645757fb0f4773d602444000a8131ff5d48c9e47adfe9772652dd1a4f2d45c8"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/web_socket@1.0.1",
+      "group": "pub.dev",
+      "name": "web_socket",
+      "version": "1.0.1",
+      "purl": "pkg:pub/web_socket@1.0.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34d64019aa8e36bf9842ac014bb5d2f5586ca73df5e4d9bf5c936975cae6982c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/web@1.1.1",
+      "group": "pub.dev",
+      "name": "web",
+      "version": "1.1.1",
+      "purl": "pkg:pub/web@1.1.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "868d88a33d8a87b18ffc05f9f030ba328ffefba92d6c127917a2ba740f9cfe4a"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/webdriver@3.1.0",
+      "group": "pub.dev",
+      "name": "webdriver",
+      "version": "3.1.0",
+      "purl": "pkg:pub/webdriver@3.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2f3a14ca026957870cfd9c635b83507e0e51d8091568e90129fbf805aba7cade"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/webkit_inspection_protocol@1.2.1",
+      "group": "pub.dev",
+      "name": "webkit_inspection_protocol",
+      "version": "1.2.1",
+      "purl": "pkg:pub/webkit_inspection_protocol@1.2.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "87d3f2333bb240704cd3f1c6b5b7acd8a10e7f0bc28c28dcf14e782014f4a572"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/win32@5.15.0",
+      "group": "pub.dev",
+      "name": "win32",
+      "version": "5.15.0",
+      "purl": "pkg:pub/win32@5.15.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d7cb55e04cd34096cd3a79b3330245f54cb96a370a1c27adb3c84b917de8b08e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/xdg_directories@1.1.0",
+      "group": "pub.dev",
+      "name": "xdg_directories",
+      "version": "1.1.0",
+      "purl": "pkg:pub/xdg_directories@1.1.0",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7a3f37b05d989967cdddcbb571f1ea834867ae2faa29725fd085180e0883aa15"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/xml@6.6.1",
+      "group": "pub.dev",
+      "name": "xml",
+      "version": "6.6.1",
+      "purl": "pkg:pub/xml@6.6.1",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "971043b3a0d3da28727e40ed3e0b5d18b742fa5a68665cca88e74b7876d5e025"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/yaml@3.1.3",
+      "group": "pub.dev",
+      "name": "yaml",
+      "version": "3.1.3",
+      "purl": "pkg:pub/yaml@3.1.3",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "transitive"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "packages/mellon_protocol_dart/pubspec.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b9da305ac7c39faa3f030eccd175340f968459dae4af175130b3fc47e40d76ce"
+        }
+      ]
+    }
+  ]
+}

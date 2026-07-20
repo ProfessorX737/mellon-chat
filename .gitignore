@@ -38,6 +38,7 @@ web/Imaging.wasm
 .pub/
 /build
 /output/
+/target/
 
 # Ruby/Bundler local installs
 **/.bundle/

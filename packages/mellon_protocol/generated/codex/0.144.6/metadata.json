@@ -1,0 +1,22 @@
+{
+  "codex_version": "0.144.6",
+  "release_tag": "rust-v0.144.6",
+  "source_commit": "5d1fbf26c43abc65a203928b2e31561cb039e06d",
+  "annotated_tag_object": "1e66aaa95b5ab39d3ef3057cd50bdecd576a8356",
+  "platform": "aarch64-apple-darwin",
+  "release_archive_url": "https://github.com/openai/codex/releases/download/rust-v0.144.6/codex-aarch64-apple-darwin.tar.gz",
+  "release_archive_sha256": "023590f828bc9507ac61132ee35e74d3c5d33fb5ba3e1ca4fc2e013a2f71a3d7",
+  "verified_executable_sha256": "80a3933d11a9d13ef806aa24f7bb8afc9169cfe4e9b09d6da6a92922cbde9cff",
+  "generated_at": "2026-07-20",
+  "stable_schema_sha256": "1a7e561efcc5a5fbb8f45bc79c24da70e948c0e6e02c3e1045307e236e595a98",
+  "stable_v2_schema_sha256": "9952de905c80499a515154b4850cd22be810cb5e168dbc26d32e717518fe6b43",
+  "experimental_schema_sha256": "85ea836927d6cfdd3c68a9bda17dba48d2573bbc282ab2d5775a5005e40bc9c3",
+  "experimental_v2_schema_sha256": "35821e6fad59ce1e1a8a1d181eabb64b2ff0763d07bc115353976e95eb27b01c",
+  "commands": [
+    "codex app-server generate-json-schema --out stable",
+    "codex app-server generate-ts --out typescript-stable",
+    "codex app-server generate-json-schema --experimental --out experimental",
+    "codex app-server generate-ts --experimental --out typescript-experimental"
+  ]
+}
+
