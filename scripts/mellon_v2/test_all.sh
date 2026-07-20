@@ -22,6 +22,7 @@ cd "$REPOSITORY_ROOT"
 
 "$NODE_22" scripts/mellon_v2/check_architecture.mjs
 "$NODE_22" scripts/mellon_v2/check_protocol.mjs
+"$NODE_22" scripts/mellon_v2/check_web_edge.mjs
 "$NODE_22" scripts/mellon_v2/check_secrets.mjs
 
 cargo fmt --all --check
