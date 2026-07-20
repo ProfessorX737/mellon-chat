@@ -13,6 +13,24 @@ if (!existsSync(resolve(webRoot, 'index.html'))) {
   process.exit(1);
 }
 
+const bootstrap = readFileSync(resolve(webRoot, 'flutter_bootstrap.js'), 'utf8');
+const fontManifest = JSON.parse(
+  readFileSync(resolve(webRoot, 'assets/FontManifest.json'), 'utf8'),
+);
+const selfHostedCanvasKit =
+  bootstrap.includes('"useLocalCanvasKit":true') &&
+  existsSync(resolve(webRoot, 'canvaskit/canvaskit.js')) &&
+  existsSync(resolve(webRoot, 'canvaskit/canvaskit.wasm'));
+const selfHostedRoboto =
+  fontManifest.some((entry) => entry.family === 'Roboto') &&
+  existsSync(resolve(webRoot, 'assets/assets/fonts/Roboto-Regular.ttf'));
+if (!selfHostedCanvasKit || !selfHostedRoboto) {
+  console.error(
+    'release web must self-host CanvasKit and Roboto; build with --no-web-resources-cdn',
+  );
+  process.exit(1);
+}
+
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 }
@@ -45,6 +63,9 @@ const manifest = {
     mainDartJsSha256: existsSync(resolve(webRoot, 'main.dart.js'))
       ? sha(resolve(webRoot, 'main.dart.js'))
       : null,
+    selfHostedCanvasKit,
+    selfHostedRoboto,
+    robotoSha256: sha(resolve(webRoot, 'assets/assets/fonts/Roboto-Regular.ttf')),
   },
 };
 writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 });

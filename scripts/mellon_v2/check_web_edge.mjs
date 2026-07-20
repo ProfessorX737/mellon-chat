@@ -8,6 +8,7 @@ const template = readFileSync(
   resolve(root, 'deploy/mellon_v2/nginx.conf.template'),
   'utf8',
 );
+const deployment = readFileSync(resolve(root, 'deploy/mellon_v2/README.md'), 'utf8');
 
 const requiredHeaders = [
   'Content-Security-Policy',
@@ -37,6 +38,12 @@ if (template.slice(firstLocation).includes('add_header ')) {
   throw new Error(
     'Location-level add_header overrides inherited security headers; keep all headers at server scope',
   );
+}
+if (template.includes('gstatic.com') || template.includes('fonts.googleapis.com')) {
+  throw new Error('Web edge CSP must not authorize third-party Flutter resources');
+}
+if (!deployment.includes('--no-web-resources-cdn')) {
+  throw new Error('Web release instructions must require self-hosted Flutter resources');
 }
 
 console.log('Web edge header-inheritance gate passed.');

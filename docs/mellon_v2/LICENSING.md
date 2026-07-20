@@ -39,6 +39,10 @@ and are not distributed unless a later dependency/SBOM proves otherwise.
 - Flutter/Dart dependencies are locked in each `pubspec.lock`. Native plugin
   transitive licenses and platform notices must be collected from the resolved
   release build, not inferred from `pubspec.yaml` alone.
+- Web release builds self-host the Apache-2.0 Roboto Regular font copied from
+  the pinned Flutter 3.41.1 SDK artifact. Its exact license is distributed at
+  `apps/mellon_v2_flutter/assets/fonts/Roboto_LICENSE.txt`; the font SHA-256 is
+  `79e851404657dac2106b3d22ad256d47824a9a5765458edb72c9102a45816d95`.
 - Apple/Android platform SDK artifacts, fonts, icons, and generated launch
   assets require their normal platform-distribution review.
 

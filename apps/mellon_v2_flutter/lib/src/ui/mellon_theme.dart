@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 abstract final class MellonColors {
@@ -25,7 +26,7 @@ ThemeData buildMellonTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: MellonColors.paper,
-    fontFamily: 'Avenir Next',
+    fontFamily: kIsWeb ? 'Roboto' : 'Avenir Next',
     textTheme: const TextTheme(
       displaySmall: TextStyle(
         fontSize: 36,
