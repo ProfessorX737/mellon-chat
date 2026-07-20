@@ -732,7 +732,7 @@ void main() {
     final request = pushTransport.requests.singleWhere(
       (item) => item.path == '/v1/devices/device-browser/push-token',
     );
-    expect(request.body, {'provider': 'webpush', 'token': 'opaque-test-token'});
+    expect(request.body, {'provider': 'fcm', 'token': 'opaque-test-token'});
     expect(request.body.toString(), isNot(contains('prompt')));
     pushController.dispose();
   });
@@ -743,7 +743,7 @@ class _TestPushProvider implements PushTokenProvider {
 
   @override
   Future<PushRegistration?> registration() async =>
-      const PushRegistration(provider: 'webpush', token: 'opaque-test-token');
+      const PushRegistration(provider: 'fcm', token: 'opaque-test-token');
 }
 
 void _expectAccountDataPurged(AppController controller) {

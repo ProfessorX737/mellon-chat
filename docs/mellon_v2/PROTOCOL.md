@@ -76,7 +76,7 @@ and project membership.
 | POST/GET | `/v1/attachments` | controller/viewer | Upload/list authorized attachments |
 | GET | `/v1/attachments/:id` | viewer | Authorized full or ranged bytes |
 | GET | `/v1/artifacts/:id` | viewer | Artifact manifest or ranged bytes |
-| POST | `/v1/push-registrations` | viewer | Register/rotate an opaque device token |
+| PUT | `/v1/devices/:id/push-token` | viewer/self | Register or rotate the caller device's opaque APNs/FCM token |
 
 There is no parent transcript endpoint, main-chat identifier, legacy timeline,
 or query-based thread selection. A URL query named `thread` is rejected by the

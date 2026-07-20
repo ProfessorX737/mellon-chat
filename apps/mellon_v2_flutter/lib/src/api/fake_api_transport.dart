@@ -615,7 +615,7 @@ class FakeApiTransport implements ApiTransport {
         return _error(404, 'not_found', 'Unknown device.');
       }
       final provider = request.body?['provider'];
-      if (!const {'apns', 'fcm', 'webpush'}.contains(provider) ||
+      if (!const {'apns', 'fcm'}.contains(provider) ||
           (request.body?['token']?.toString().isEmpty ?? true)) {
         return _error(422, 'push_token_invalid', 'Push token is invalid.');
       }
