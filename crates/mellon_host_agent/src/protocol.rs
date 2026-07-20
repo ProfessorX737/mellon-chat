@@ -345,6 +345,7 @@ pub struct StagedAttachment {
 
 #[derive(Debug, Clone)]
 pub struct ArtifactUpload {
+    pub idempotency_key: String,
     pub project_id: String,
     pub thread_id: String,
     pub turn_id: String,

@@ -1,6 +1,6 @@
 use crate::limits::{
-    MAX_COMMAND_RECORDS, MAX_CREDENTIAL_FILE_BYTES, MAX_OUTBOX_BYTES, MAX_OUTBOX_EVENTS,
-    MAX_STATE_FILE_BYTES,
+    MAX_COMMAND_RECORDS, MAX_COMPLETED_ARTIFACT_RECORDS, MAX_CREDENTIAL_FILE_BYTES,
+    MAX_OUTBOX_BYTES, MAX_OUTBOX_EVENTS, MAX_STATE_FILE_BYTES,
 };
 use crate::protocol::{CommandAck, HostCredential, HostEvent};
 use crate::util::now_millis;
@@ -78,6 +78,30 @@ pub struct PendingApproval {
     pub expires_at_ms: u64,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingArtifact {
+    pub idempotency_key: String,
+    pub project_id: String,
+    pub thread_id: String,
+    pub turn_id: String,
+    pub item_id: String,
+    pub media_type: String,
+    pub file_name: String,
+    pub kind: String,
+    pub sha256: String,
+    pub byte_size: u64,
+    pub created_at_ms: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CompletedArtifact {
+    pub artifact_id: String,
+    pub announcement_event_id: String,
+    pub completed_at_ms: u64,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PersistentState {
@@ -93,6 +117,12 @@ pub struct PersistentState {
     pub pending_approvals: BTreeMap<String, PendingApproval>,
     #[serde(default)]
     pub outbox: VecDeque<HostEvent>,
+    #[serde(default)]
+    pub pending_artifacts: BTreeMap<String, PendingArtifact>,
+    #[serde(default)]
+    pub completed_artifacts: BTreeMap<String, CompletedArtifact>,
+    #[serde(default)]
+    pub completed_artifact_order: VecDeque<String>,
 }
 
 impl Default for PersistentState {
@@ -105,6 +135,9 @@ impl Default for PersistentState {
             command_order: VecDeque::new(),
             pending_approvals: BTreeMap::new(),
             outbox: VecDeque::new(),
+            pending_artifacts: BTreeMap::new(),
+            completed_artifacts: BTreeMap::new(),
+            completed_artifact_order: VecDeque::new(),
         }
     }
 }
@@ -190,6 +223,24 @@ impl PersistentState {
         self.outbox.push_back(event);
         Ok(())
     }
+
+    pub fn record_completed_artifact(
+        &mut self,
+        idempotency_key: String,
+        completed: CompletedArtifact,
+    ) {
+        if !self.completed_artifacts.contains_key(&idempotency_key) {
+            self.completed_artifact_order
+                .push_back(idempotency_key.clone());
+        }
+        self.completed_artifacts.insert(idempotency_key, completed);
+        while self.completed_artifacts.len() > MAX_COMPLETED_ARTIFACT_RECORDS {
+            let Some(oldest) = self.completed_artifact_order.pop_front() else {
+                break;
+            };
+            self.completed_artifacts.remove(&oldest);
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -219,6 +270,16 @@ impl StateStore {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    pub fn pending_artifact_root(&self) -> AgentResult<PathBuf> {
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| AgentError::new("invalid_state_path", "state path has no parent"))?;
+        let root = parent.join("pending-artifacts");
+        prepare_secure_dir(&root)?;
+        Ok(root)
     }
 }
 

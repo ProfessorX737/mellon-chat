@@ -66,6 +66,7 @@ test('artifact manifests persist independently and host access is scoped to its 
     sha256: sha256Bytes(bytes),
     filename: 'generated.png',
     kind: 'image',
+    idempotency_key: 'artifact-observability-generated',
   });
   const manifest = cp.getArtifact(setup.actor, artifact.artifact_id);
   assert.equal(manifest.sha256, sha256Bytes(bytes));
@@ -98,6 +99,7 @@ test('authoritative snapshots and thread hydration retain artifacts with chronol
     project_id: setup.project.id, thread_id: thread.id, turn_id: turn.id,
     mime_type: 'image/png', content_base64: bytes.toString('base64'),
     sha256: sha256Bytes(bytes), filename: 'durable.png', kind: 'image',
+    idempotency_key: 'artifact-observability-durable',
   });
 
   let snapshot = cp.snapshot(setup.actor);

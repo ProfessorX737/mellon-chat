@@ -60,7 +60,9 @@ pub trait AttachmentFetcher {
     ) -> AgentResult<StagedAttachment>;
 }
 
-pub trait ArtifactPublisher {
+/// Artifact uploads are causally dependent on the host events that describe their owning item.
+/// Requiring the event transport here lets the bridge establish that ordering before upload.
+pub trait ArtifactPublisher: ControlPlane {
     fn publish_artifact(&mut self, artifact: &ArtifactUpload) -> AgentResult<ArtifactReceipt>;
 }
 
@@ -287,7 +289,7 @@ impl<T: ControlTransport> ArtifactPublisher for HttpControlPlane<T> {
     fn publish_artifact(&mut self, artifact: &ArtifactUpload) -> AgentResult<ArtifactReceipt> {
         validate_artifact_upload(artifact)?;
         let token = self.token()?;
-        let request_id = format!("artifact-{}", now_millis());
+        let request_id = artifact.idempotency_key.clone();
         let body = envelope_bytes(
             Some(&request_id),
             &json!({
@@ -300,6 +302,7 @@ impl<T: ControlTransport> ArtifactPublisher for HttpControlPlane<T> {
                 "sha256": artifact.sha256,
                 "fileName": artifact.file_name,
                 "kind": artifact.kind,
+                "idempotencyKey": artifact.idempotency_key,
             }),
         )?;
         let response = self.transport.execute(TransportRequest {
@@ -317,13 +320,14 @@ impl<T: ControlTransport> ArtifactPublisher for HttpControlPlane<T> {
                 "artifact receipt id is invalid",
             ));
         }
-        if receipt
-            .sha256
-            .as_deref()
-            .is_some_and(|value| value != artifact.sha256)
-            || receipt
-                .size
-                .is_some_and(|value| value != artifact.bytes.len() as u64)
+        if receipt.project_id.as_deref() != Some(artifact.project_id.as_str())
+            || receipt.thread_id.as_deref() != Some(artifact.thread_id.as_str())
+            || receipt.turn_id.as_deref() != Some(artifact.turn_id.as_str())
+            || receipt.item_id.as_deref() != artifact.item_id.as_deref()
+            || receipt.media_type.as_deref() != Some(artifact.media_type.as_str())
+            || receipt.file_name.as_deref() != Some(artifact.file_name.as_str())
+            || receipt.sha256.as_deref() != Some(artifact.sha256.as_str())
+            || receipt.size != Some(artifact.bytes.len() as u64)
         {
             return Err(AgentError::new(
                 "artifact_receipt_mismatch",
@@ -334,8 +338,13 @@ impl<T: ControlTransport> ArtifactPublisher for HttpControlPlane<T> {
     }
 }
 
-fn validate_artifact_upload(artifact: &ArtifactUpload) -> AgentResult<()> {
-    if !is_safe_identifier(&artifact.project_id)
+pub(crate) fn validate_artifact_upload(artifact: &ArtifactUpload) -> AgentResult<()> {
+    if artifact.idempotency_key.len() != 73
+        || !artifact.idempotency_key.starts_with("artifact-")
+        || !artifact.idempotency_key[9..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        || !is_safe_identifier(&artifact.project_id)
         || !is_safe_identifier(&artifact.thread_id)
         || !is_safe_identifier(&artifact.turn_id)
         || artifact
@@ -373,7 +382,9 @@ fn validate_artifact_upload(artifact: &ArtifactUpload) -> AgentResult<()> {
     validate_attachment_content(&artifact.media_type, &artifact.bytes)?;
     if artifact.file_name.is_empty()
         || artifact.file_name.len() > 255
-        || artifact.file_name.contains(['/', '\\', '\0', '\r', '\n'])
+        || artifact.file_name.trim() != artifact.file_name
+        || artifact.file_name.chars().any(char::is_control)
+        || artifact.file_name.contains(['/', '\\'])
     {
         return Err(AgentError::new(
             "invalid_artifact_name",
@@ -682,6 +693,20 @@ fn codex_item_type(value: &str) -> &'static str {
 /// item fields and a reopened conversation renders exactly like the live stream.
 fn normalize_codex_item(item: &Value) -> (&'static str, Value) {
     let item_type = item.get("type").and_then(Value::as_str).unwrap_or_default();
+    if item_type == "imageGeneration"
+        && item.get("artifactPending").and_then(Value::as_bool) == Some(false)
+    {
+        return (
+            "error",
+            json!({
+                "text": "Generated image could not be staged.",
+                "errorCategory": item
+                    .get("artifactErrorCategory")
+                    .and_then(Value::as_str)
+                    .unwrap_or("artifact_stage_failed"),
+            }),
+        );
+    }
     let kind = codex_item_type(item_type);
     let data = match item_type {
         "userMessage" => {
@@ -1213,6 +1238,12 @@ mod tests {
                 "protocolVersion": "1.0",
                 "data": {
                     "id": "artifact-1",
+                    "projectId": "project-1",
+                    "threadId": "thread-1",
+                    "turnId": "turn-1",
+                    "itemId": "item-1",
+                    "mediaType": "image/png",
+                    "fileName": "generated.png",
                     "size": bytes.len(),
                     "sha256": sha256
                 }
@@ -1222,6 +1253,7 @@ mod tests {
         let mut client = HttpControlPlane::with_credential(transport, credential());
         let receipt = client
             .publish_artifact(&ArtifactUpload {
+                idempotency_key: format!("artifact-{}", "a".repeat(64)),
                 project_id: "project-1".into(),
                 thread_id: "thread-1".into(),
                 turn_id: "turn-1".into(),
@@ -1248,9 +1280,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(body["protocolVersion"], "1.0");
+        assert_eq!(body["requestId"], format!("artifact-{}", "a".repeat(64)));
+        assert_eq!(body["data"]["idempotencyKey"], body["requestId"]);
         assert_eq!(body["data"]["projectId"], "project-1");
         assert_eq!(body["data"]["mediaType"], "image/png");
         assert!(body.get("contentBase64").is_none());
+    }
+
+    #[test]
+    fn artifact_upload_rejects_noncanonical_filename_before_transport() {
+        let bytes = b"\x89PNG\r\n\x1a\nfixture".to_vec();
+        let mut client = HttpControlPlane::with_credential(MockTransport::default(), credential());
+        let error = client
+            .publish_artifact(&ArtifactUpload {
+                idempotency_key: format!("artifact-{}", "a".repeat(64)),
+                project_id: "project-1".into(),
+                thread_id: "thread-1".into(),
+                turn_id: "turn-1".into(),
+                item_id: Some("item-1".into()),
+                media_type: "image/png".into(),
+                file_name: " generated.png".into(),
+                kind: "image".into(),
+                sha256: sha256_hex(&bytes),
+                bytes,
+            })
+            .expect_err("whitespace-normalized filenames would break exact receipt binding");
+        assert_eq!(error.category(), "invalid_artifact_name");
+        assert!(client.into_transport().requests.is_empty());
     }
 
     #[test]
@@ -1345,10 +1401,28 @@ mod tests {
         assert_eq!(file["payload"]["data"]["path"], "lib/card.dart");
         assert_eq!(file["payload"]["data"]["status"], "completed");
 
+        let failed_image = wire_host_event(&event(
+            4,
+            "failed-image-item",
+            json!({
+                "id": "failed-image-item",
+                "type": "imageGeneration",
+                "status": "failed",
+                "artifactPending": false,
+                "artifactErrorCategory": "invalid_artifact_base64"
+            }),
+        ))
+        .unwrap();
+        assert_eq!(failed_image["itemKind"], "error");
+        assert_eq!(
+            failed_image["payload"]["data"]["errorCategory"],
+            "invalid_artifact_base64"
+        );
+
         let delta = wire_host_event(&HostEvent {
             protocol_version: "1.0".into(),
-            event_id: "event-4".into(),
-            sequence: 4,
+            event_id: "event-5".into(),
+            sequence: 5,
             host_id: "host-1".into(),
             kind: "item.delta".into(),
             project_id: Some("project-1".into()),

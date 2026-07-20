@@ -503,9 +503,10 @@ export function createHttpServer(controlPlane) {
             sha256: input.sha256,
             filename: input.fileName || input.filename,
             kind: input.kind,
+            idempotency_key: input.idempotencyKey || input.idempotency_key,
           });
-          status = 201; category = 'host.artifact_created';
-          return sendJson(response, 201, wireArtifact(result), config.maxResponseBytes);
+          status = result.idempotent_replay ? 200 : 201; category = 'host.artifact_created';
+          return sendJson(response, status, wireArtifact(result), config.maxResponseBytes);
         }
         throw new HttpError(404, 'not_found', 'Host endpoint was not found');
       }

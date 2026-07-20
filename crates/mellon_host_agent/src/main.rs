@@ -278,9 +278,36 @@ fn run(options: Options) -> AgentResult<()> {
 
     let mut last_heartbeat = Instant::now();
     let mut failure_count = 0_u32;
+    let mut artifact_failure_count = 0_u32;
+    let mut artifact_retry_after = Instant::now();
     loop {
         if options.stop_file.as_ref().is_some_and(|path| path.exists()) {
             break;
+        }
+        if Instant::now() >= artifact_retry_after {
+            match bridge.retry_pending_artifacts(&mut control_plane) {
+                Ok(_) => artifact_failure_count = 0,
+                Err(error) => {
+                    artifact_failure_count = artifact_failure_count.saturating_add(1);
+                    logging::log(
+                        Level::Warn,
+                        "pending_artifact_retry_failed",
+                        LogContext {
+                            host_id: Some(&credential.host_id),
+                            error_category: Some(error.category()),
+                            ..Default::default()
+                        },
+                    );
+                    if options.once {
+                        return Err(error);
+                    }
+                    let backoff = 1_u64
+                        .checked_shl(artifact_failure_count.min(5))
+                        .unwrap_or(30)
+                        .min(30);
+                    artifact_retry_after = Instant::now() + Duration::from_secs(backoff);
+                }
+            }
         }
         let commands = match control_plane.poll_commands() {
             Ok(commands) => {

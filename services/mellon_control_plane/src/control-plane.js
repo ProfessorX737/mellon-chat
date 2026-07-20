@@ -1,4 +1,15 @@
-import { mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  fsyncSync,
+  linkSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { openDatabase, transaction, json, parseJson } from './database.js';
@@ -33,9 +44,73 @@ const ATTENTION_EVENTS = new Map([
   ['turn.failed', 'failed'],
   ['turn.interrupted', 'interrupted'],
 ]);
+const FINAL_MEDIA_NAME = /^att_[A-Za-z0-9_-]+\.menc$/;
+const STAGED_MEDIA_NAME = /^\.pending-att_[A-Za-z0-9_-]+\.menc\.tmp$/;
+const MAX_CANONICAL_ARTIFACT_BASE64_BYTES = 64 * 1024 * 1024;
 
 function cleanRow(row) {
   return row ? { ...row } : null;
+}
+
+function safeAttachmentFilename(value) {
+  return requiredString(value || 'attachment', 'filename', { max: 255 })
+    .replace(/[\\/\u0000-\u001f\u007f]/g, '_');
+}
+
+function canonicalHostArtifactFilename(value) {
+  const supplied = value ?? 'artifact';
+  const canonical = safeAttachmentFilename(supplied);
+  invariant(supplied === canonical, 400, 'invalid_filename',
+    'Artifact filename must already be trimmed and contain no path separators or control characters');
+  return canonical;
+}
+
+function fsyncDirectory(path) {
+  const descriptor = openSync(path, 'r');
+  try {
+    fsyncSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function unlinkMediaFile(mediaRoot, name) {
+  try {
+    unlinkSync(join(mediaRoot, name));
+    fsyncDirectory(mediaRoot);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+}
+
+function writeDurableMediaFile(mediaRoot, storageKey, bytes) {
+  const stagedName = `.pending-${storageKey}.tmp`;
+  const stagedPath = join(mediaRoot, stagedName);
+  const finalPath = join(mediaRoot, storageKey);
+  let descriptor = null;
+  let renamed = false;
+  try {
+    descriptor = openSync(stagedPath, 'wx', 0o600);
+    writeFileSync(descriptor, bytes);
+    fsyncSync(descriptor);
+    closeSync(descriptor);
+    descriptor = null;
+    // Publish without replacement: an identifier collision must never overwrite a committed
+    // encrypted object before the database uniqueness checks run.
+    linkSync(stagedPath, finalPath);
+    renamed = true;
+    unlinkSync(stagedPath);
+    fsyncDirectory(mediaRoot);
+    return { path: finalPath, storageKey };
+  } catch (error) {
+    if (descriptor !== null) {
+      try { closeSync(descriptor); } catch { /* preserve the write error */ }
+    }
+    try {
+      unlinkMediaFile(mediaRoot, renamed ? storageKey : stagedName);
+    } catch { /* startup reconciliation handles a failed cleanup */ }
+    throw error;
+  }
 }
 
 function mergeItemDelta(current, delta) {
@@ -56,6 +131,7 @@ export class ControlPlane {
     this.logger = logger;
     mkdirSync(config.mediaRoot, { recursive: true, mode: 0o700 });
     try { chmodSync(config.mediaRoot, 0o700); } catch { /* best effort */ }
+    this.#reconcileMediaRoot();
     if (config.testMode) this.#ensureTestAccounts();
   }
 
@@ -69,6 +145,49 @@ export class ControlPlane {
 
   id(prefix, bytes = 16) {
     return opaqueToken(prefix, bytes, this.config.randomBytes || randomBytes);
+  }
+
+  #reconcileMediaRoot() {
+    transaction(this.db, () => {
+      const referenced = new Set(this.db.prepare('SELECT storage_key FROM attachments').all()
+        .map((row) => row.storage_key));
+      const present = new Set();
+      let removed = false;
+      for (const entry of readdirSync(this.config.mediaRoot, { withFileTypes: true })) {
+        if (FINAL_MEDIA_NAME.test(entry.name)) {
+          if (referenced.has(entry.name)) {
+            if (!entry.isFile()) throw new Error(`Stored media object is not a regular file: ${entry.name}`);
+            present.add(entry.name);
+          } else {
+            unlinkSync(join(this.config.mediaRoot, entry.name));
+            removed = true;
+          }
+        } else if (STAGED_MEDIA_NAME.test(entry.name)) {
+          unlinkSync(join(this.config.mediaRoot, entry.name));
+          removed = true;
+        }
+      }
+      for (const storageKey of referenced) {
+        if (!present.has(storageKey)) throw new Error(`Stored media object is missing: ${storageKey}`);
+      }
+      if (removed) fsyncDirectory(this.config.mediaRoot);
+    });
+  }
+
+  #removeMediaIfUnreferenced(storedMedia) {
+    if (!storedMedia) return;
+    let referenced;
+    try {
+      referenced = this.db.prepare('SELECT 1 FROM attachments WHERE storage_key = ?')
+        .get(storedMedia.storageKey);
+    } catch {
+      // An uncertain database outcome must preserve bytes for startup reconciliation.
+      return;
+    }
+    if (referenced) return;
+    try {
+      unlinkMediaFile(this.config.mediaRoot, storedMedia.storageKey);
+    } catch { /* startup reconciliation handles a failed cleanup */ }
   }
 
   #ensureTestAccounts() {
@@ -1055,11 +1174,6 @@ export class ControlPlane {
       const sequence = this.#terminalTurn(boundTurn, status, category, now);
       return { sequence };
     }
-    invariant(!TERMINAL.has(turn.status), 409, 'turn_terminal', 'Cannot append events to a terminal turn');
-    if (type === 'item.upsert') return this.#upsertItem(turn, frame);
-    if (type === 'item.delta' && frame.item_id && frame.item_type) return this.#appendItemDelta(turn, frame);
-    if (type === 'approval.required') return this.#createApproval(turn, frame);
-    if (type === 'approval.resolved') return this.#confirmApprovalResolution(turn, frame);
     if (type === 'artifact.created') {
       const artifactId = requiredString(frame.payload?.artifact_id, 'artifact_id', { max: 160 });
       const artifact = this.db.prepare(`
@@ -1068,6 +1182,11 @@ export class ControlPlane {
       invariant(artifact, 404, 'artifact_not_found', 'Host artifact manifest must be persisted before announcing it');
       return { artifact_id: artifactId, state_replay: true };
     }
+    invariant(!TERMINAL.has(turn.status), 409, 'turn_terminal', 'Cannot append events to a terminal turn');
+    if (type === 'item.upsert') return this.#upsertItem(turn, frame);
+    if (type === 'item.delta' && frame.item_id && frame.item_type) return this.#appendItemDelta(turn, frame);
+    if (type === 'approval.required') return this.#createApproval(turn, frame);
+    if (type === 'approval.resolved') return this.#confirmApprovalResolution(turn, frame);
 
     const payload = object(frame.payload || {}, 'payload');
     const itemId = optionalString(frame.item_id, 'item_id', { max: 128 });
@@ -1594,12 +1713,29 @@ export class ControlPlane {
       invariant(turn.project_id === project.id && (!threadId || turn.thread_id === threadId),
         409, 'binding_mismatch', 'Turn does not belong to the selected project and conversation');
     }
-    return this.#storeAttachment({
-      userId: actor.userId, projectId, threadId, turnId, mimeType, expectedSha256, filename, bytes,
-    });
+    let storedMedia = null;
+    try {
+      return transaction(this.db, () => this.#storeAttachment({
+        userId: actor.userId, projectId, threadId, turnId, mimeType, expectedSha256, filename, bytes,
+        onMediaStored: (media) => { storedMedia = media; },
+      }));
+    } catch (error) {
+      this.#removeMediaIfUnreferenced(storedMedia);
+      throw error;
+    }
   }
 
-  #storeAttachment({ userId, projectId, threadId = null, turnId = null, mimeType, expectedSha256, filename, bytes }) {
+  #storeAttachment({
+    userId,
+    projectId,
+    threadId = null,
+    turnId = null,
+    mimeType,
+    expectedSha256,
+    filename,
+    bytes,
+    onMediaStored = () => {},
+  }) {
     invariant(Buffer.isBuffer(bytes), 400, 'invalid_request', 'Attachment body is required');
     invariant(bytes.length > 0, 400, 'empty_attachment', 'Attachment is empty');
     invariant(bytes.length <= this.config.maxAttachmentBytes, 413, 'attachment_too_large', 'Attachment exceeds the size limit');
@@ -1611,11 +1747,10 @@ export class ControlPlane {
     const id = this.id('att');
     const storageKey = `${id}.menc`;
     const encrypted = this.crypto.encryptBytes(bytes, `attachment:${id}`);
-    const path = join(this.config.mediaRoot, storageKey);
-    writeFileSync(path, encrypted, { mode: 0o600, flag: 'wx' });
+    const storedMedia = writeDurableMediaFile(this.config.mediaRoot, storageKey, encrypted);
+    onMediaStored(storedMedia);
     const now = this.now();
-    const safeFilename = requiredString(filename || 'attachment', 'filename', { max: 255 })
-      .replace(/[\\/\u0000-\u001f\u007f]/g, '_');
+    const safeFilename = safeAttachmentFilename(filename);
     this.db.prepare(`
       INSERT INTO attachments(
         id, user_id, project_id, thread_id, turn_id, sha256, mime_type,
@@ -1685,53 +1820,129 @@ export class ControlPlane {
     return { metadata: this.#publicAttachment(row), bytes };
   }
 
+  #artifactReceipt(hostId, idempotencyKey) {
+    return this.db.prepare(`
+      SELECT * FROM artifact_idempotency_receipts WHERE host_id = ? AND idempotency_key = ?
+    `).get(hostId, idempotencyKey);
+  }
+
+  #replayHostArtifactReceipt(receipt, requestHash, hostActor, turn) {
+    invariant(safeEqualHex(receipt.request_hash, requestHash), 409, 'idempotency_conflict',
+      'Artifact idempotency key was already used with different content or bindings');
+    const row = this.db.prepare(`
+      SELECT * FROM artifact_manifests
+      WHERE id = ? AND user_id = ? AND project_id = ? AND thread_id = ? AND turn_id = ?
+    `).get(receipt.artifact_id, hostActor.userId, turn.project_id, turn.thread_id, turn.id);
+    invariant(row, 500, 'artifact_receipt_missing', 'Artifact idempotency receipt is inconsistent');
+    return { ...this.#publicArtifact(row), sequence: receipt.event_sequence, idempotent_replay: true };
+  }
+
   createHostArtifact(hostActor, input) {
     object(input);
     const turn = this.#hostTurn(hostActor, input);
+    const idempotencyKey = validateIdempotencyKey(input.idempotency_key);
     const mimeType = requiredString(input.mime_type, 'mime_type', { max: 128 });
+    const expectedSha256 = requiredString(input.sha256, 'sha256', { min: 64, max: 64 });
+    const kind = requiredString(input.kind || 'file', 'kind', { max: 64 });
+    const filename = canonicalHostArtifactFilename(input.filename);
     let bytes;
-    try { bytes = Buffer.from(requiredString(input.content_base64, 'content_base64', { max: this.config.maxBodyBytes * 2 }), 'base64'); }
-    catch { throw new HttpError(400, 'invalid_base64', 'Artifact content is not valid base64'); }
-    const attachment = this.#storeAttachment({
-      userId: turn.user_id, projectId: turn.project_id, threadId: turn.thread_id, turnId: turn.id,
-      mimeType, expectedSha256: requiredString(input.sha256, 'sha256', { min: 64, max: 64 }),
-      filename: input.filename || 'artifact', bytes,
-    });
-    const itemId = optionalString(input.item_id, 'item_id', { max: 128 });
-    if (itemId) {
-      const item = this.db.prepare('SELECT * FROM items WHERE id = ? AND turn_id = ?').get(itemId, turn.id);
-      invariant(item, 404, 'item_not_found', 'Artifact item was not found in this turn');
+    let encoded;
+    try {
+      encoded = requiredString(input.content_base64, 'content_base64', {
+        max: MAX_CANONICAL_ARTIFACT_BASE64_BYTES,
+      });
+      invariant(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded),
+        400, 'invalid_base64', 'Artifact content is not valid base64');
+      bytes = Buffer.from(encoded, 'base64');
+      invariant(bytes.toString('base64') === encoded, 400, 'invalid_base64', 'Artifact content is not canonical base64');
     }
-    const artifactId = this.id('art');
-    const manifest = {
-      artifact_id: artifactId,
-      attachment_id: attachment.id,
-      media_type: mimeType,
-      filename: attachment.filename,
-      sha256: attachment.sha256,
-      byte_size: attachment.byte_size,
-      kind: requiredString(input.kind || 'file', 'kind', { max: 64 }),
-    };
-    const now = this.now();
-    this.db.prepare(`
-      INSERT INTO artifact_manifests(
-        id, attachment_id, user_id, project_id, thread_id, turn_id, item_id, manifest_enc, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(artifactId, attachment.id, turn.user_id, turn.project_id, turn.thread_id, turn.id, itemId,
-      this.crypto.encryptJson(manifest, `artifact:${artifactId}:manifest`), now);
-    const sequence = this.#emitEvent({
-      userId: turn.user_id, projectId: turn.project_id, threadId: turn.thread_id, turnId: turn.id,
-      itemId, eventType: 'artifact.created', payload: manifest,
+    catch { throw new HttpError(400, 'invalid_base64', 'Artifact content is not valid base64'); }
+    invariant(bytes.length > 0, 400, 'empty_attachment', 'Artifact is empty');
+    invariant(/^[a-f0-9]{64}$/.test(expectedSha256), 400, 'invalid_content_hash', 'Artifact SHA-256 is invalid');
+    const actualSha256 = sha256Bytes(bytes);
+    invariant(safeEqualHex(actualSha256, expectedSha256), 422, 'content_hash_mismatch', 'Artifact hash does not match');
+    const itemId = optionalString(input.item_id, 'item_id', { max: 128 });
+    const requestHash = canonicalDigest({
+      protocol_version: '1.0', operation: 'host.artifact.create',
+      host_id: hostActor.hostId, user_id: hostActor.userId,
+      project_id: turn.project_id, thread_id: turn.thread_id, turn_id: turn.id,
+      item_id: itemId, mime_type: mimeType, filename, kind,
+      declared_sha256: expectedSha256, actual_sha256: actualSha256, byte_size: bytes.length,
     });
-    return {
-      ...manifest,
-      project_id: turn.project_id,
-      thread_id: turn.thread_id,
-      turn_id: turn.id,
-      item_id: itemId,
-      sequence,
-      created_at: now,
-    };
+    const replay = this.#artifactReceipt(hostActor.hostId, idempotencyKey);
+    if (replay) {
+      return this.#replayHostArtifactReceipt(replay, requestHash, hostActor, turn);
+    }
+
+    let storedMedia = null;
+    try {
+      return transaction(this.db, () => {
+        const racedReceipt = this.#artifactReceipt(hostActor.hostId, idempotencyKey);
+        if (racedReceipt) {
+          return this.#replayHostArtifactReceipt(racedReceipt, requestHash, hostActor, turn);
+        }
+        invariant(bytes.length <= this.config.maxAttachmentBytes, 413, 'attachment_too_large',
+          'Artifact exceeds the size limit');
+        validateMime(bytes, mimeType);
+        if (itemId) {
+          const item = this.db.prepare('SELECT * FROM items WHERE id = ? AND turn_id = ?').get(itemId, turn.id);
+          invariant(item, 404, 'item_not_found', 'Artifact item was not found in this turn');
+        }
+        const attachment = this.#storeAttachment({
+          userId: turn.user_id, projectId: turn.project_id, threadId: turn.thread_id, turnId: turn.id,
+          mimeType, expectedSha256, filename, bytes,
+          onMediaStored: (media) => { storedMedia = media; },
+        });
+        const artifactId = this.id('art');
+        const manifest = {
+          artifact_id: artifactId,
+          attachment_id: attachment.id,
+          media_type: mimeType,
+          filename: attachment.filename,
+          sha256: attachment.sha256,
+          byte_size: attachment.byte_size,
+          kind,
+        };
+        const now = this.now();
+        this.db.prepare(`
+          INSERT INTO artifact_manifests(
+            id, attachment_id, user_id, project_id, thread_id, turn_id, item_id, manifest_enc, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(artifactId, attachment.id, turn.user_id, turn.project_id, turn.thread_id, turn.id, itemId,
+          this.crypto.encryptJson(manifest, `artifact:${artifactId}:manifest`), now);
+        const sequence = this.#emitEvent({
+          userId: turn.user_id, projectId: turn.project_id, threadId: turn.thread_id, turnId: turn.id,
+          itemId, eventType: 'artifact.created', payload: manifest,
+        });
+        this.db.prepare(`
+          INSERT INTO artifact_idempotency_receipts(
+            host_id, idempotency_key, request_hash, artifact_id, event_sequence, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?)
+        `).run(hostActor.hostId, idempotencyKey, requestHash, artifactId, sequence, now);
+        return {
+          ...manifest,
+          project_id: turn.project_id,
+          thread_id: turn.thread_id,
+          turn_id: turn.id,
+          item_id: itemId,
+          sequence,
+          created_at: now,
+          idempotent_replay: false,
+        };
+      });
+    } catch (error) {
+      let postErrorReceipt = null;
+      try {
+        postErrorReceipt = this.#artifactReceipt(hostActor.hostId, idempotencyKey);
+      } catch {
+        // Preserve media when the database outcome cannot be established.
+      }
+      this.#removeMediaIfUnreferenced(storedMedia);
+      if (postErrorReceipt) {
+        return this.#replayHostArtifactReceipt(postErrorReceipt, requestHash, hostActor, turn);
+      }
+      throw error;
+    }
   }
 
   getArtifact(actor, artifactId) {

@@ -1,15 +1,18 @@
 use crate::app_server::AppServerSupervisor;
-use crate::control_plane::{ArtifactPublisher, AttachmentFetcher, ControlPlane};
+use crate::control_plane::{
+    ArtifactPublisher, AttachmentFetcher, ControlPlane, validate_artifact_upload,
+};
 use crate::limits::{
     MAX_ARTIFACT_BYTES, MAX_CONTROL_REQUEST_BYTES, MAX_DELTA_BYTES, MAX_EVENT_PAYLOAD_BYTES,
-    MAX_LOCAL_IMAGE_BYTES, MAX_LOCAL_IMAGES,
+    MAX_LOCAL_IMAGE_BYTES, MAX_LOCAL_IMAGES, MAX_PENDING_ARTIFACT_BYTES, MAX_PENDING_ARTIFACTS,
 };
 use crate::protocol::{
     ArtifactReceipt, ArtifactUpload, AttachmentManifest, CommandAck, HostCommand, HostEvent,
     HostStatus, StagedAttachment, approval_action_digest, normalize_terminal_status,
 };
 use crate::store::{
-    CommandStage, PendingApproval, PersistentState, StateStore, ThreadMapping, TurnMapping,
+    CommandStage, CompletedArtifact, PendingApproval, PendingArtifact, PersistentState, StateStore,
+    ThreadMapping, TurnMapping,
 };
 use crate::util::{
     canonical_json, is_safe_identifier, iso8601_millis, now_millis, read_bounded_to_end, sha256_hex,
@@ -17,11 +20,16 @@ use crate::util::{
 use crate::{AgentError, AgentResult, MELLON_PROTOCOL_VERSION};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const APPROVAL_TTL_MS: u64 = 5 * 60 * 1000;
 const OUTBOX_SEND_BATCH: usize = 32;
+const PENDING_ARTIFACT_MAGIC: &[u8] = b"MELLON_PENDING_ARTIFACT_V1\n";
+const MAX_PENDING_ARTIFACT_METADATA_BYTES: usize = 16 * 1024;
+static PENDING_ARTIFACT_TEMP_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone)]
 pub struct PathPolicy {
@@ -154,12 +162,16 @@ impl HostBridge {
         if !is_safe_identifier(&host_id) {
             return Err(AgentError::new("invalid_host_id", "host id is invalid"));
         }
-        let state = state_store.load()?;
+        let mut state = state_store.load()?;
         if state.version != 1 {
             return Err(AgentError::new(
                 "unsupported_state_version",
                 "host state version is not supported",
             ));
+        }
+        let pending_root = state_store.pending_artifact_root()?;
+        if reconcile_pending_artifact_files(&pending_root, &host_id, &mut state)? {
+            state_store.save(&state)?;
         }
         Ok(Self {
             host_id,
@@ -391,6 +403,16 @@ impl HostBridge {
     where
         T: AttachmentFetcher + ArtifactPublisher,
     {
+        if matches!(
+            command.kind.as_str(),
+            "turn.start" | "turn_start" | "startTurn"
+        ) && self.artifact_queue_at_capacity()
+        {
+            return Err(AgentError::new(
+                "artifact_backlog_full",
+                "new turns are paused until the durable artifact backlog drains",
+            ));
+        }
         match command.kind.as_str() {
             "thread.start" | "thread_start" | "startThread" => self.start_thread(command),
             "turn.start" | "turn_start" | "startTurn" => self.start_turn(command, services),
@@ -410,6 +432,17 @@ impl HostBridge {
                 "host command kind is not supported",
             )),
         }
+    }
+
+    fn artifact_queue_at_capacity(&self) -> bool {
+        self.state.pending_artifacts.len() >= MAX_PENDING_ARTIFACTS
+            || self
+                .state
+                .pending_artifacts
+                .values()
+                .map(|artifact| artifact.byte_size)
+                .fold(0_u64, u64::saturating_add)
+                >= MAX_PENDING_ARTIFACT_BYTES.saturating_sub(MAX_ARTIFACT_BYTES)
     }
 
     fn start_thread(&mut self, command: &HostCommand) -> AgentResult<Value> {
@@ -999,7 +1032,7 @@ impl HostBridge {
         &mut self,
         method: &str,
         params: Option<&Value>,
-        publisher: &mut impl ArtifactPublisher,
+        _publisher: &mut impl ArtifactPublisher,
     ) -> AgentResult<()> {
         let params = params.cloned().unwrap_or_else(|| json!({}));
         let codex_thread_id = params
@@ -1070,14 +1103,30 @@ impl HostBridge {
                     let item_id = item_id.ok_or_else(|| {
                         AgentError::new("artifact_binding_missing", "artifact item id is missing")
                     })?;
-                    self.publish_image_artifact(
+                    match self.stage_image_artifact(
                         &project_id,
                         &thread_id,
                         &turn_id,
                         &item_id,
                         &item,
-                        publisher,
-                    )?;
+                    ) {
+                        Ok(()) => self.mark_image_artifact_pending(
+                            &project_id,
+                            &thread_id,
+                            &turn_id,
+                            &item_id,
+                        )?,
+                        Err(error) if is_terminal_artifact_staging_error(error.category()) => {
+                            self.mark_image_artifact_failed(
+                                &project_id,
+                                &thread_id,
+                                &turn_id,
+                                &item_id,
+                                error.category(),
+                            )?;
+                        }
+                        Err(error) => return Err(error),
+                    }
                 }
                 Ok(())
             }
@@ -1174,14 +1223,13 @@ impl HostBridge {
         }
     }
 
-    fn publish_image_artifact(
+    fn stage_image_artifact(
         &mut self,
         project_id: &str,
         thread_id: &str,
         turn_id: &str,
         item_id: &str,
         item: &Value,
-        publisher: &mut impl ArtifactPublisher,
     ) -> AgentResult<()> {
         let mapping = self.state.threads.get(thread_id).ok_or_else(|| {
             AgentError::new("artifact_binding_missing", "artifact thread is not mapped")
@@ -1233,31 +1281,261 @@ impl HostBridge {
                 (bytes, detected_type.to_owned(), file_name)
             };
         let sha256 = sha256_hex(&bytes);
-        let receipt = publisher.publish_artifact(&ArtifactUpload {
+        let mut pending = PendingArtifact {
+            idempotency_key: String::new(),
             project_id: project_id.to_owned(),
             thread_id: thread_id.to_owned(),
             turn_id: turn_id.to_owned(),
-            item_id: Some(item_id.to_owned()),
-            media_type: media_type.clone(),
-            file_name: file_name.clone(),
+            item_id: item_id.to_owned(),
+            media_type,
+            file_name,
             kind: "image".into(),
-            sha256: sha256.clone(),
-            bytes,
-        })?;
-        self.enqueue_event(
-            "artifact.created",
-            Some(project_id.to_owned()),
-            Some(thread_id.to_owned()),
-            Some(turn_id.to_owned()),
-            Some(item_id.to_owned()),
-            json!({
-                "artifactId": receipt.id,
-                "mediaType": media_type,
-                "fileName": file_name,
-                "sha256": sha256,
-                "kind": "image"
-            }),
-        )
+            sha256,
+            byte_size: bytes.len() as u64,
+            created_at_ms: now_millis(),
+        };
+        pending.idempotency_key = stable_artifact_key(&self.host_id, &pending)?;
+        self.persist_pending_artifact(pending, &bytes)
+    }
+
+    fn mark_image_artifact_pending(
+        &mut self,
+        project_id: &str,
+        thread_id: &str,
+        turn_id: &str,
+        item_id: &str,
+    ) -> AgentResult<()> {
+        let item = self.image_artifact_item_mut(project_id, thread_id, turn_id, item_id)?;
+        item.insert("artifactPending".into(), Value::Bool(true));
+        item.insert("status".into(), Value::String("completed".into()));
+        item.remove("artifactErrorCategory");
+        self.state_store.save(&self.state)
+    }
+
+    fn mark_image_artifact_failed(
+        &mut self,
+        project_id: &str,
+        thread_id: &str,
+        turn_id: &str,
+        item_id: &str,
+        error_category: &str,
+    ) -> AgentResult<()> {
+        let item = self.image_artifact_item_mut(project_id, thread_id, turn_id, item_id)?;
+        item.insert("artifactPending".into(), Value::Bool(false));
+        item.insert("status".into(), Value::String("failed".into()));
+        item.insert(
+            "artifactErrorCategory".into(),
+            Value::String(error_category.to_owned()),
+        );
+        self.state_store.save(&self.state)
+    }
+
+    fn image_artifact_item_mut(
+        &mut self,
+        project_id: &str,
+        thread_id: &str,
+        turn_id: &str,
+        item_id: &str,
+    ) -> AgentResult<&mut serde_json::Map<String, Value>> {
+        let event = self
+            .state
+            .outbox
+            .iter_mut()
+            .rev()
+            .find(|event| {
+                event.kind == "item.completed"
+                    && event.project_id.as_deref() == Some(project_id)
+                    && event.thread_id.as_deref() == Some(thread_id)
+                    && event.turn_id.as_deref() == Some(turn_id)
+                    && event.item_id.as_deref() == Some(item_id)
+            })
+            .ok_or_else(|| {
+                AgentError::new(
+                    "artifact_item_event_missing",
+                    "artifact staging state could not be bound to its durable item",
+                )
+            })?;
+        let item = event
+            .payload
+            .get_mut("item")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| {
+                AgentError::new(
+                    "artifact_item_event_invalid",
+                    "artifact item event payload is invalid",
+                )
+            })?;
+        Ok(item)
+    }
+
+    fn persist_pending_artifact(
+        &mut self,
+        pending: PendingArtifact,
+        bytes: &[u8],
+    ) -> AgentResult<()> {
+        let key = pending.idempotency_key.clone();
+        if self.state.completed_artifacts.contains_key(&key) {
+            return Ok(());
+        }
+        if let Some(existing) = self.state.pending_artifacts.get(&key) {
+            if same_pending_artifact(existing, &pending) {
+                return Ok(());
+            }
+            return Err(AgentError::new(
+                "artifact_idempotency_conflict",
+                "pending artifact key is already bound to different metadata",
+            ));
+        }
+        if self.state.pending_artifacts.len() >= MAX_PENDING_ARTIFACTS {
+            return Err(AgentError::new(
+                "pending_artifact_queue_full",
+                "pending artifact count reached its bound",
+            ));
+        }
+        let pending_bytes = self
+            .state
+            .pending_artifacts
+            .values()
+            .map(|artifact| artifact.byte_size)
+            .fold(0_u64, u64::saturating_add);
+        if pending_bytes.saturating_add(pending.byte_size) > MAX_PENDING_ARTIFACT_BYTES {
+            return Err(AgentError::new(
+                "pending_artifact_queue_full",
+                "pending artifact bytes reached their bound",
+            ));
+        }
+        let root = self.state_store.pending_artifact_root()?;
+        let path = pending_artifact_path(&root, &key)?;
+        write_pending_artifact_file(&path, &pending, bytes)?;
+        sync_directory(&root)?;
+        let previous = self.state.clone();
+        self.state.pending_artifacts.insert(key, pending);
+        if let Err(error) = self.state_store.save(&self.state) {
+            self.state = previous;
+            // The envelope is self-describing. Keep it durable when the state write fails so a
+            // restarted agent can recover an app-server notification that was already consumed.
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    pub fn retry_pending_artifacts(
+        &mut self,
+        publisher: &mut impl ArtifactPublisher,
+    ) -> AgentResult<usize> {
+        let root = self.state_store.pending_artifact_root()?;
+        let mut keys: Vec<_> = self.state.pending_artifacts.keys().cloned().collect();
+        keys.sort_by(|left, right| {
+            self.state.pending_artifacts[left]
+                .created_at_ms
+                .cmp(&self.state.pending_artifacts[right].created_at_ms)
+                .then_with(|| left.cmp(right))
+        });
+        let mut uploaded = 0;
+        for key in keys {
+            if self.state.completed_artifacts.contains_key(&key) {
+                let path = pending_artifact_path(&root, &key)?;
+                remove_pending_artifact_file(&path)?;
+                let completed_state = self.state.clone();
+                self.state.pending_artifacts.remove(&key);
+                if let Err(error) = self.state_store.save(&self.state) {
+                    self.state = completed_state;
+                    return Err(error);
+                }
+                continue;
+            }
+            // A single upload can be several MiB. Bound each loop pass so command polling and
+            // heartbeats cannot be starved by a healthy artifact backlog.
+            if uploaded != 0 {
+                break;
+            }
+            let pending = self
+                .state
+                .pending_artifacts
+                .get(&key)
+                .cloned()
+                .ok_or_else(|| {
+                    AgentError::new("pending_artifact_missing", "pending artifact disappeared")
+                })?;
+            let expected_key = stable_artifact_key(&self.host_id, &pending)?;
+            if expected_key != key || pending.idempotency_key != key {
+                return Err(AgentError::new(
+                    "pending_artifact_key_mismatch",
+                    "pending artifact metadata does not match its stable key",
+                ));
+            }
+            let path = pending_artifact_path(&root, &key)?;
+            let bytes = read_pending_artifact_file(&path, &pending)?;
+            let upload = ArtifactUpload {
+                idempotency_key: key.clone(),
+                project_id: pending.project_id.clone(),
+                thread_id: pending.thread_id.clone(),
+                turn_id: pending.turn_id.clone(),
+                item_id: Some(pending.item_id.clone()),
+                media_type: pending.media_type.clone(),
+                file_name: pending.file_name.clone(),
+                kind: pending.kind.clone(),
+                sha256: pending.sha256.clone(),
+                bytes,
+            };
+            validate_artifact_upload(&upload)?;
+
+            // The control plane binds an artifact to an existing item. Every prerequisite event,
+            // including item.completed, must be accepted before the idempotent upload is attempted.
+            while self.flush_outbox(publisher)? != 0 {}
+            let receipt = publisher.publish_artifact(&upload)?;
+            validate_artifact_receipt(&receipt, &upload)?;
+
+            let before_completion = self.state.clone();
+            let sequence = self.state.next_event_sequence;
+            let event_id = format!("{}-{sequence}", self.host_id);
+            let event = HostEvent {
+                protocol_version: MELLON_PROTOCOL_VERSION.into(),
+                event_id: event_id.clone(),
+                sequence,
+                host_id: self.host_id.clone(),
+                kind: "artifact.created".into(),
+                project_id: Some(pending.project_id.clone()),
+                thread_id: Some(pending.thread_id.clone()),
+                turn_id: Some(pending.turn_id.clone()),
+                item_id: Some(pending.item_id.clone()),
+                occurred_at: iso8601_millis(now_millis()),
+                payload: json!({
+                    "artifactId": receipt.id,
+                    "idempotencyKey": key,
+                    "mediaType": pending.media_type,
+                    "fileName": pending.file_name,
+                    "sha256": pending.sha256,
+                    "size": pending.byte_size,
+                    "kind": pending.kind
+                }),
+            };
+            self.state.push_event(event)?;
+            self.state.next_event_sequence = self.state.next_event_sequence.saturating_add(1);
+            self.state.record_completed_artifact(
+                key.clone(),
+                CompletedArtifact {
+                    artifact_id: receipt.id,
+                    announcement_event_id: event_id,
+                    completed_at_ms: now_millis(),
+                },
+            );
+            if let Err(error) = self.state_store.save(&self.state) {
+                self.state = before_completion;
+                return Err(error);
+            }
+
+            remove_pending_artifact_file(&path)?;
+            sync_directory(&root)?;
+            let completed_state = self.state.clone();
+            self.state.pending_artifacts.remove(&key);
+            if let Err(error) = self.state_store.save(&self.state) {
+                self.state = completed_state;
+                return Err(error);
+            }
+            uploaded += 1;
+        }
+        Ok(uploaded)
     }
 
     fn handle_app_server_loss(&mut self, category: &str) -> AgentResult<()> {
@@ -1443,6 +1721,495 @@ impl HostBridge {
     }
 }
 
+fn stable_artifact_key(host_id: &str, artifact: &PendingArtifact) -> AgentResult<String> {
+    let canonical = canonical_json(&json!({
+        "protocolVersion": MELLON_PROTOCOL_VERSION,
+        "hostId": host_id,
+        "projectId": artifact.project_id,
+        "threadId": artifact.thread_id,
+        "turnId": artifact.turn_id,
+        "itemId": artifact.item_id,
+        "mediaType": artifact.media_type,
+        "fileName": artifact.file_name,
+        "kind": artifact.kind,
+        "sha256": artifact.sha256,
+        "byteSize": artifact.byte_size
+    }))?;
+    Ok(format!("artifact-{}", sha256_hex(canonical)))
+}
+
+fn same_pending_artifact(left: &PendingArtifact, right: &PendingArtifact) -> bool {
+    left.idempotency_key == right.idempotency_key
+        && left.project_id == right.project_id
+        && left.thread_id == right.thread_id
+        && left.turn_id == right.turn_id
+        && left.item_id == right.item_id
+        && left.media_type == right.media_type
+        && left.file_name == right.file_name
+        && left.kind == right.kind
+        && left.sha256 == right.sha256
+        && left.byte_size == right.byte_size
+}
+
+fn valid_artifact_key(key: &str) -> bool {
+    key.len() == 73
+        && key.starts_with("artifact-")
+        && key[9..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn pending_artifact_path(root: &Path, key: &str) -> AgentResult<PathBuf> {
+    if !valid_artifact_key(key) {
+        return Err(AgentError::new(
+            "invalid_pending_artifact_key",
+            "pending artifact key is invalid",
+        ));
+    }
+    Ok(root.join(format!("{key}.bin")))
+}
+
+fn valid_pending_artifact_temp_name(name: &str) -> bool {
+    let Some(value) = name
+        .strip_prefix(".pending-")
+        .and_then(|value| value.strip_suffix(".tmp"))
+    else {
+        return false;
+    };
+    let Some((value, counter)) = value.rsplit_once('.') else {
+        return false;
+    };
+    let Some((final_name, process_id)) = value.rsplit_once('.') else {
+        return false;
+    };
+    let Some(key) = final_name.strip_suffix(".bin") else {
+        return false;
+    };
+    valid_artifact_key(key)
+        && !process_id.is_empty()
+        && process_id.len() <= 20
+        && process_id.bytes().all(|byte| byte.is_ascii_digit())
+        && !counter.is_empty()
+        && counter.len() <= 20
+        && counter.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn write_pending_artifact_file(
+    path: &Path,
+    pending: &PendingArtifact,
+    bytes: &[u8],
+) -> AgentResult<()> {
+    if bytes.is_empty()
+        || bytes.len() as u64 > MAX_ARTIFACT_BYTES
+        || bytes.len() as u64 != pending.byte_size
+        || sha256_hex(bytes) != pending.sha256
+    {
+        return Err(AgentError::new(
+            "invalid_artifact_size",
+            "pending artifact bytes do not match their durable metadata",
+        ));
+    }
+    let metadata = serde_json::to_vec(pending)?;
+    if metadata.is_empty() || metadata.len() > MAX_PENDING_ARTIFACT_METADATA_BYTES {
+        return Err(AgentError::new(
+            "pending_artifact_metadata_too_large",
+            "pending artifact metadata exceeds its bound",
+        ));
+    }
+    let metadata_length = u32::try_from(metadata.len()).map_err(|_| {
+        AgentError::new(
+            "pending_artifact_metadata_too_large",
+            "pending artifact metadata length is invalid",
+        )
+    })?;
+    let parent = path.parent().ok_or_else(|| {
+        AgentError::new(
+            "invalid_pending_artifact_path",
+            "pending artifact path has no parent",
+        )
+    })?;
+    let final_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| {
+            AgentError::new(
+                "invalid_pending_artifact_path",
+                "pending artifact filename is invalid",
+            )
+        })?;
+    match fs::symlink_metadata(path) {
+        Ok(_) => {
+            return Err(AgentError::new(
+                "pending_artifact_already_exists",
+                "pending artifact already exists",
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(AgentError::io("pending_artifact_metadata_failed", error));
+        }
+    }
+    let temp_path = parent.join(format!(
+        ".pending-{final_name}.{}.{}.tmp",
+        std::process::id(),
+        PENDING_ARTIFACT_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
+        .open(&temp_path)
+        .map_err(|error| AgentError::io("pending_artifact_create_failed", error))?;
+    let write_result = file
+        .write_all(PENDING_ARTIFACT_MAGIC)
+        .and_then(|_| file.write_all(&metadata_length.to_be_bytes()))
+        .and_then(|_| file.write_all(&metadata))
+        .and_then(|_| file.write_all(bytes))
+        .and_then(|_| file.sync_all());
+    if let Err(error) = write_result {
+        drop(file);
+        let _ = fs::remove_file(&temp_path);
+        return Err(AgentError::io("pending_artifact_write_failed", error));
+    }
+    drop(file);
+    if let Err(error) = fs::rename(&temp_path, path) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(AgentError::io("pending_artifact_publish_failed", error));
+    }
+    sync_directory(parent)?;
+    Ok(())
+}
+
+fn pending_file_metadata(path: &Path) -> AgentResult<fs::Metadata> {
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| AgentError::io("pending_artifact_metadata_failed", error))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(AgentError::new(
+            "unsafe_pending_artifact_file",
+            "pending artifact must be a regular file, not a symlink",
+        ));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        if metadata.permissions().mode() & 0o077 != 0 || metadata.nlink() != 1 {
+            return Err(AgentError::new(
+                "unsafe_pending_artifact_file",
+                "pending artifact permissions or link count are unsafe",
+            ));
+        }
+    }
+    Ok(metadata)
+}
+
+fn read_pending_artifact_record(path: &Path) -> AgentResult<(PendingArtifact, Vec<u8>)> {
+    let before = pending_file_metadata(path)?;
+    let maximum_file_bytes = PENDING_ARTIFACT_MAGIC
+        .len()
+        .saturating_add(4)
+        .saturating_add(MAX_PENDING_ARTIFACT_METADATA_BYTES)
+        .saturating_add(MAX_ARTIFACT_BYTES as usize) as u64;
+    if before.len() <= (PENDING_ARTIFACT_MAGIC.len() + 4) as u64
+        || before.len() > maximum_file_bytes
+    {
+        return Err(AgentError::new(
+            "pending_artifact_size_mismatch",
+            "pending artifact envelope size is outside its bound",
+        ));
+    }
+    let mut file =
+        File::open(path).map_err(|error| AgentError::io("pending_artifact_open_failed", error))?;
+    let after = file
+        .metadata()
+        .map_err(|error| AgentError::io("pending_artifact_metadata_failed", error))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if before.dev() != after.dev() || before.ino() != after.ino() {
+            return Err(AgentError::new(
+                "unsafe_pending_artifact_file",
+                "pending artifact changed while it was opened",
+            ));
+        }
+    }
+    let mut magic = vec![0_u8; PENDING_ARTIFACT_MAGIC.len()];
+    file.read_exact(&mut magic)
+        .map_err(|error| AgentError::io("pending_artifact_read_failed", error))?;
+    if magic != PENDING_ARTIFACT_MAGIC {
+        return Err(AgentError::new(
+            "invalid_pending_artifact_envelope",
+            "pending artifact envelope magic is invalid",
+        ));
+    }
+    let mut length_bytes = [0_u8; 4];
+    file.read_exact(&mut length_bytes)
+        .map_err(|error| AgentError::io("pending_artifact_read_failed", error))?;
+    let metadata_length = u32::from_be_bytes(length_bytes) as usize;
+    if metadata_length == 0 || metadata_length > MAX_PENDING_ARTIFACT_METADATA_BYTES {
+        return Err(AgentError::new(
+            "invalid_pending_artifact_envelope",
+            "pending artifact metadata length is invalid",
+        ));
+    }
+    let minimum_size = PENDING_ARTIFACT_MAGIC
+        .len()
+        .saturating_add(4)
+        .saturating_add(metadata_length) as u64;
+    if before.len() <= minimum_size {
+        return Err(AgentError::new(
+            "invalid_pending_artifact_envelope",
+            "pending artifact envelope has no payload",
+        ));
+    }
+    let mut metadata = vec![0_u8; metadata_length];
+    file.read_exact(&mut metadata)
+        .map_err(|error| AgentError::io("pending_artifact_read_failed", error))?;
+    let pending: PendingArtifact = serde_json::from_slice(&metadata)?;
+    let bytes = read_bounded_to_end(&mut file, MAX_ARTIFACT_BYTES as usize)?;
+    if bytes.is_empty()
+        || bytes.len() as u64 != pending.byte_size
+        || sha256_hex(&bytes) != pending.sha256
+        || before.len() != minimum_size.saturating_add(bytes.len() as u64)
+    {
+        return Err(AgentError::new(
+            "pending_artifact_size_mismatch",
+            "pending artifact payload does not match its envelope metadata",
+        ));
+    }
+    Ok((pending, bytes))
+}
+
+fn read_pending_artifact_file(path: &Path, expected: &PendingArtifact) -> AgentResult<Vec<u8>> {
+    let (actual, bytes) = read_pending_artifact_record(path)?;
+    if &actual != expected {
+        return Err(AgentError::new(
+            "pending_artifact_metadata_mismatch",
+            "pending artifact envelope differs from durable state",
+        ));
+    }
+    Ok(bytes)
+}
+
+fn remove_pending_artifact_file(path: &Path) -> AgentResult<()> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(AgentError::io("pending_artifact_metadata_failed", error)),
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(AgentError::new(
+            "unsafe_pending_artifact_file",
+            "refusing to remove a non-regular pending artifact",
+        ));
+    }
+    pending_file_metadata(path)?;
+    fs::remove_file(path).map_err(|error| AgentError::io("pending_artifact_remove_failed", error))
+}
+
+fn unlink_redundant_pending_entry(path: &Path) -> AgentResult<()> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(AgentError::io("pending_artifact_metadata_failed", error)),
+    };
+    if metadata.is_dir() {
+        return Err(AgentError::new(
+            "unsafe_pending_artifact_file",
+            "refusing to remove a directory from the pending artifact queue",
+        ));
+    }
+    fs::remove_file(path).map_err(|error| AgentError::io("pending_artifact_remove_failed", error))
+}
+
+fn sync_directory(path: &Path) -> AgentResult<()> {
+    File::open(path)
+        .and_then(|directory| directory.sync_all())
+        .map_err(|error| AgentError::io("pending_artifact_dir_sync_failed", error))
+}
+
+fn reconcile_pending_artifact_files(
+    root: &Path,
+    host_id: &str,
+    state: &mut PersistentState,
+) -> AgentResult<bool> {
+    let mut changed = false;
+    let mut seen = BTreeSet::new();
+    let completed_pending: Vec<_> = state
+        .pending_artifacts
+        .keys()
+        .filter(|key| state.completed_artifacts.contains_key(*key))
+        .cloned()
+        .collect();
+    for key in completed_pending {
+        state.pending_artifacts.remove(&key);
+        changed = true;
+    }
+    let mut recovered_count = state.pending_artifacts.len();
+    let mut recovered_bytes = state
+        .pending_artifacts
+        .values()
+        .map(|artifact| artifact.byte_size)
+        .fold(0_u64, u64::saturating_add);
+    if recovered_count > MAX_PENDING_ARTIFACTS || recovered_bytes > MAX_PENDING_ARTIFACT_BYTES {
+        return Err(AgentError::new(
+            "pending_artifact_queue_full",
+            "durable pending artifact state exceeds its queue bound",
+        ));
+    }
+    for entry in
+        fs::read_dir(root).map_err(|error| AgentError::io("pending_artifact_list_failed", error))?
+    {
+        let entry = entry.map_err(|error| AgentError::io("pending_artifact_list_failed", error))?;
+        let name = entry.file_name().into_string().map_err(|_| {
+            AgentError::new(
+                "unsafe_pending_artifact_file",
+                "pending artifact filename is not valid UTF-8",
+            )
+        })?;
+        if valid_pending_artifact_temp_name(&name) {
+            unlink_redundant_pending_entry(&entry.path())?;
+            changed = true;
+            continue;
+        }
+        let Some(key) = name.strip_suffix(".bin") else {
+            return Err(AgentError::new(
+                "unsafe_pending_artifact_file",
+                "unexpected file exists in the pending artifact directory",
+            ));
+        };
+        if !valid_artifact_key(key) {
+            return Err(AgentError::new(
+                "unsafe_pending_artifact_file",
+                "pending artifact filename is invalid",
+            ));
+        }
+        if state.completed_artifacts.contains_key(key) {
+            unlink_redundant_pending_entry(&entry.path())?;
+            changed = true;
+            continue;
+        }
+        let (pending, bytes) = read_pending_artifact_record(&entry.path())?;
+        if pending.idempotency_key != key || stable_artifact_key(host_id, &pending)? != key {
+            return Err(AgentError::new(
+                "pending_artifact_key_mismatch",
+                "pending artifact filename does not match its envelope metadata",
+            ));
+        }
+        let upload = ArtifactUpload {
+            idempotency_key: key.to_owned(),
+            project_id: pending.project_id.clone(),
+            thread_id: pending.thread_id.clone(),
+            turn_id: pending.turn_id.clone(),
+            item_id: Some(pending.item_id.clone()),
+            media_type: pending.media_type.clone(),
+            file_name: pending.file_name.clone(),
+            kind: pending.kind.clone(),
+            sha256: pending.sha256.clone(),
+            bytes,
+        };
+        validate_artifact_upload(&upload)?;
+        if promote_recovered_artifact_item(state, &pending)? {
+            changed = true;
+        }
+        seen.insert(key.to_owned());
+        if let Some(existing) = state.pending_artifacts.get(key) {
+            if existing != &pending {
+                return Err(AgentError::new(
+                    "pending_artifact_metadata_mismatch",
+                    "pending artifact envelope differs from durable state",
+                ));
+            }
+            continue;
+        }
+        if recovered_count >= MAX_PENDING_ARTIFACTS
+            || recovered_bytes.saturating_add(pending.byte_size) > MAX_PENDING_ARTIFACT_BYTES
+        {
+            return Err(AgentError::new(
+                "pending_artifact_queue_full",
+                "recovered pending artifacts exceed the durable queue bound",
+            ));
+        }
+        recovered_count += 1;
+        recovered_bytes = recovered_bytes.saturating_add(pending.byte_size);
+        state.pending_artifacts.insert(key.to_owned(), pending);
+        changed = true;
+    }
+    let pending_keys: Vec<_> = state.pending_artifacts.keys().cloned().collect();
+    for key in pending_keys {
+        if !seen.contains(&key) {
+            return Err(AgentError::new(
+                "pending_artifact_file_missing",
+                "durable pending artifact bytes are missing",
+            ));
+        }
+    }
+    if changed {
+        sync_directory(root)?;
+    }
+    Ok(changed)
+}
+
+fn promote_recovered_artifact_item(
+    state: &mut PersistentState,
+    pending: &PendingArtifact,
+) -> AgentResult<bool> {
+    let Some(event) = state.outbox.iter_mut().rev().find(|event| {
+        event.kind == "item.completed"
+            && event.project_id.as_deref() == Some(pending.project_id.as_str())
+            && event.thread_id.as_deref() == Some(pending.thread_id.as_str())
+            && event.turn_id.as_deref() == Some(pending.turn_id.as_str())
+            && event.item_id.as_deref() == Some(pending.item_id.as_str())
+    }) else {
+        // The prerequisite may already have been acknowledged and removed from the outbox.
+        return Ok(false);
+    };
+    let item = event
+        .payload
+        .get_mut("item")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| {
+            AgentError::new(
+                "artifact_item_event_invalid",
+                "recovered artifact item event payload is invalid",
+            )
+        })?;
+    let changed = item.get("artifactPending").and_then(Value::as_bool) != Some(true)
+        || item.get("status").and_then(Value::as_str) != Some("completed")
+        || item.contains_key("artifactErrorCategory");
+    if changed {
+        item.insert("artifactPending".into(), Value::Bool(true));
+        item.insert("status".into(), Value::String("completed".into()));
+        item.remove("artifactErrorCategory");
+    }
+    Ok(changed)
+}
+
+fn validate_artifact_receipt(
+    receipt: &ArtifactReceipt,
+    upload: &ArtifactUpload,
+) -> AgentResult<()> {
+    if !is_safe_identifier(&receipt.id)
+        || receipt.project_id.as_deref() != Some(upload.project_id.as_str())
+        || receipt.thread_id.as_deref() != Some(upload.thread_id.as_str())
+        || receipt.turn_id.as_deref() != Some(upload.turn_id.as_str())
+        || receipt.item_id.as_deref() != upload.item_id.as_deref()
+        || receipt.media_type.as_deref() != Some(upload.media_type.as_str())
+        || receipt.file_name.as_deref() != Some(upload.file_name.as_str())
+        || receipt.sha256.as_deref() != Some(upload.sha256.as_str())
+        || receipt.size != Some(upload.bytes.len() as u64)
+    {
+        return Err(AgentError::new(
+            "artifact_receipt_mismatch",
+            "artifact receipt does not match the durable pending upload",
+        ));
+    }
+    Ok(())
+}
+
 fn validate_model(model: &str) -> AgentResult<&str> {
     if model.is_empty()
         || model.len() > 128
@@ -1482,6 +2249,29 @@ impl ArtifactPublisher for RejectingHostServices {
     }
 }
 
+impl ControlPlane for RejectingHostServices {
+    fn poll_commands(&mut self) -> AgentResult<Vec<HostCommand>> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
+        ))
+    }
+
+    fn acknowledge(&mut self, _ack: &CommandAck) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
+        ))
+    }
+
+    fn send_events(&mut self, _events: &[HostEvent]) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
+        ))
+    }
+}
+
 struct RejectingArtifactPublisher;
 
 impl ArtifactPublisher for RejectingArtifactPublisher {
@@ -1489,6 +2279,29 @@ impl ArtifactPublisher for RejectingArtifactPublisher {
         Err(AgentError::new(
             "artifact_publish_unavailable",
             "this drain path has no authenticated artifact publisher",
+        ))
+    }
+}
+
+impl ControlPlane for RejectingArtifactPublisher {
+    fn poll_commands(&mut self) -> AgentResult<Vec<HostCommand>> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this drain path has no authenticated control plane",
+        ))
+    }
+
+    fn acknowledge(&mut self, _ack: &CommandAck) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this drain path has no authenticated control plane",
+        ))
+    }
+
+    fn send_events(&mut self, _events: &[HostEvent]) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this drain path has no authenticated control plane",
         ))
     }
 }
@@ -1512,6 +2325,29 @@ impl<T> ArtifactPublisher for FetchOnlyServices<'_, T> {
         Err(AgentError::new(
             "artifact_publish_unavailable",
             "this command path has no authenticated artifact publisher",
+        ))
+    }
+}
+
+impl<T> ControlPlane for FetchOnlyServices<'_, T> {
+    fn poll_commands(&mut self) -> AgentResult<Vec<HostCommand>> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
+        ))
+    }
+
+    fn acknowledge(&mut self, _ack: &CommandAck) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
+        ))
+    }
+
+    fn send_events(&mut self, _events: &[HostEvent]) -> AgentResult<()> {
+        Err(AgentError::new(
+            "control_plane_unavailable",
+            "this command path has no authenticated control plane",
         ))
     }
 }
@@ -1547,7 +2383,14 @@ fn sanitize_item_for_event(item: &Value) -> Value {
     {
         object.remove("result");
         object.remove("savedPath");
-        object.insert("artifactPending".into(), Value::Bool(true));
+        // Fail-safe default: a crash during staging renders an explicit error rather than an
+        // image that waits forever. Durable staging flips this flag before the outbox is sent.
+        object.insert("artifactPending".into(), Value::Bool(false));
+        object.insert("status".into(), Value::String("staging".into()));
+        object.insert(
+            "artifactErrorCategory".into(),
+            Value::String("artifact_stage_incomplete".into()),
+        );
     }
     sanitized
 }
@@ -1580,7 +2423,11 @@ fn safe_artifact_file_name(
     candidate
         .and_then(std::ffi::OsStr::to_str)
         .filter(|name| {
-            !name.is_empty() && name.len() <= 255 && !name.contains(['/', '\\', '\0', '\r', '\n'])
+            !name.is_empty()
+                && name.len() <= 255
+                && name.trim() == *name
+                && !name.chars().any(char::is_control)
+                && !name.contains(['/', '\\'])
         })
         .filter(|name| {
             let lower = name.to_ascii_lowercase();
@@ -1696,10 +2543,33 @@ fn is_rejected_category(category: &str) -> bool {
             | "workspace_roots_required"
             | "local_image_not_approved"
             | "invalid_local_image"
+            | "artifact_backlog_full"
             | "forged_approval"
             | "stale_approval"
             | "expired_approval"
             | "invalid_approval_decision"
+    )
+}
+
+fn is_terminal_artifact_staging_error(category: &str) -> bool {
+    matches!(
+        category,
+        "artifact_binding_missing"
+            | "artifact_binding_mismatch"
+            | "artifact_path_invalid"
+            | "artifact_path_rejected"
+            | "artifact_read_failed"
+            | "artifact_content_missing"
+            | "artifact_url_rejected"
+            | "invalid_artifact_size"
+            | "unsupported_artifact_type"
+            | "artifact_mime_mismatch"
+            | "invalid_artifact_base64"
+            | "artifact_idempotency_conflict"
+            | "pending_artifact_queue_full"
+            | "pending_artifact_create_failed"
+            | "pending_artifact_write_failed"
+            | "pending_artifact_publish_failed"
     )
 }
 

@@ -136,6 +136,20 @@ Controls:
   lower/equal sequence unless reconciling a snapshot.
 - Host commands are at-least-once. Host effects use stable Mellon and Codex
   correlation identifiers and are acknowledged idempotently.
+- Generated artifacts use an owner-only bounded host queue and a stable,
+  host-scoped content/binding digest. The server commits the idempotency receipt,
+  encrypted object metadata, manifest, and durable event atomically, so a lost
+  response cannot duplicate the artifact.
+- Host queue envelopes are self-describing and staged under unique names before
+  atomic publication. Reconciliation recovers crash-window envelopes, removes
+  incomplete staging entries, and uses completion tombstones before touching
+  redundant files. Failed staging is rendered explicitly and queue pressure
+  rejects new turns rather than leaving an indefinitely pending image.
+- Server artifact bytes are staged, file-fsynced, atomically hard-linked without
+  replacement, and directory-fsynced before the database commit. Locked startup
+  reconciliation deletes only
+  unreferenced media and fails closed on missing committed objects; uncertain
+  commit outcomes preserve bytes until the receipt can be read authoritatively.
 - Every turn reaches exactly one terminal Mellon state: `completed`, `failed`,
   or `interrupted`. Reconnect reconciliation queries both control-plane state
   and the local app-server thread before clearing an active indicator.
@@ -262,4 +276,3 @@ verified:
 - Dependency/SBOM review, penetration testing, abuse/rate-limit review, and
   browser/native secure-storage review.
 - Full browser, iOS, and Android E2E evidence using the pinned Codex runtime.
-

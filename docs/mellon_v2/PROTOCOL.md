@@ -82,6 +82,13 @@ There is no parent transcript endpoint, main-chat identifier, legacy timeline,
 or query-based thread selection. A URL query named `thread` is rejected by the
 v2 architecture gate.
 
+The outbound host uses `POST /v1/host/artifacts` with a required stable
+`idempotencyKey`. The key binds the authenticated host, project, conversation,
+turn, item, MIME type, filename, kind, content hash, and byte size. An exact
+retry returns the original manifest with HTTP `200`; the first commit returns
+`201`; reuse with changed content or bindings returns
+`409 idempotency_conflict`.
+
 Project creation selects a workspace returned by the host-workspace endpoint:
 
 ```json

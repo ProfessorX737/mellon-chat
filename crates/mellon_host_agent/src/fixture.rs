@@ -68,7 +68,11 @@ pub fn run_fixture_app_server() -> AgentResult<()> {
             "thread/start" => {
                 require_initialized(&state, &mut writer, id.clone())?;
                 state.next_thread += 1;
-                let thread_id = format!("codex-thread-{:04}", state.next_thread);
+                let thread_id = format!(
+                    "codex-thread-{}-{:04}",
+                    std::process::id(),
+                    state.next_thread
+                );
                 let thread = thread_value(&thread_id);
                 write_frame(
                     &mut writer,
@@ -98,7 +102,7 @@ pub fn run_fixture_app_server() -> AgentResult<()> {
                     .unwrap_or("missing-thread")
                     .to_owned();
                 state.next_turn += 1;
-                let turn_id = format!("codex-turn-{:04}", state.next_turn);
+                let turn_id = format!("codex-turn-{}-{:04}", std::process::id(), state.next_turn);
                 let item_id = format!("item-{turn_id}");
                 let marker = input_text(&params);
                 let item_type = if marker.contains("[approval]") {
@@ -146,7 +150,11 @@ pub fn run_fixture_app_server() -> AgentResult<()> {
                 }
                 if marker.contains("[approval]") {
                     state.next_approval += 1;
-                    let approval_id = format!("fixture-approval-{:04}", state.next_approval);
+                    let approval_id = format!(
+                        "fixture-approval-{}-{:04}",
+                        std::process::id(),
+                        state.next_approval
+                    );
                     if let Some(active) = state.active.get_mut(&thread_id) {
                         active.approval_request_id = Some(approval_id.clone());
                     }
@@ -175,7 +183,11 @@ pub fn run_fixture_app_server() -> AgentResult<()> {
                         "type": "imageGeneration",
                         "status": "completed",
                         "revisedPrompt": null,
-                        "result": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2K7sAAAAASUVORK5CYII="
+                        "result": if marker.contains("[invalid-artifact]") {
+                            "data:image/png;base64,not-canonical"
+                        } else {
+                            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2K7sAAAAASUVORK5CYII="
+                        }
                     });
                     write_frame(
                         &mut writer,

@@ -34,7 +34,10 @@ and test-mode boolean.
    checksum, lockfiles, architecture gate, and SBOM.
 2. Verify owner-only permissions for data, mapping, media, and log directories.
 3. Start the control plane and require database migration/WAL checks before it
-   becomes ready.
+   becomes ready. Startup media reconciliation runs under the SQLite write lock:
+   abandoned staging/unreferenced objects are removed, and a missing or
+   non-regular committed object fails startup rather than serving a broken
+   manifest.
 4. Start the outbound host agent. It verifies the pinned Codex executable,
    starts app-server over local JSONL stdio, initializes once, and heartbeats.
 5. Verify an authorized client can read a snapshot and replay from a stored
@@ -87,12 +90,20 @@ shared test environment.
   active plaintext was exposed because the relay is in the content trust base.
 - **Event or command backlog:** stop accepting new turns before dropping data;
   drain/reconcile from durable cursors and idempotency records.
+- **Pending artifact backlog:** stop accepting new turns when the bounded host
+  queue fills; preserve `<state>/pending-artifacts`, restore control-plane
+  connectivity, and let the stable-key replay drain it. Never delete queue
+  files without matching completion tombstones and database receipts.
 - **Stuck turn:** query the local mapping/app-server state, emit one explicit
   `failed` or `interrupted` terminal event when execution cannot continue, and
   retain correlation data for audit. Never clear the spinner only in UI state.
 - **Database corruption/full disk:** fail readiness and writes, retain the
   current files, restore into a new directory, verify hashes/integrity, then
   change over explicitly.
+- **Artifact commit uncertainty:** retain media unless an authoritative database
+  read proves its storage key is unreferenced. On restart, let locked media
+  reconciliation resolve abandoned objects; never delete a blob merely because
+  the client or database driver reported a timeout after `COMMIT`.
 
 ## Routine maintenance
 

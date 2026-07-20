@@ -317,14 +317,15 @@ test('every canonical host event kind is mapped or confirmed and unknown kinds f
     project_id: setup.project.id, thread_id: thread.id, turn_id: turn.id,
     mime_type: 'image/png', content_base64: artifactBytes.toString('base64'),
     sha256: sha256Bytes(artifactBytes), filename: 'all-kinds.png', kind: 'image',
+    idempotency_key: 'artifact-contract-all-kinds',
   });
   const secondBatch = [
     hostEvent(6, 'approvalResolved', {
       approvalId: approval.approvalId, status: 'accepted', actionDigest: approval.digest,
       hostApprovalId: 'origin-approval-001', hostActionDigest: 'a'.repeat(64),
     }, { itemId: 'host-item-001' }),
-    hostEvent(7, 'artifactCreated', { artifactId: artifact.artifact_id }),
-    hostEvent(8, 'turnStatusChanged', { status: 'completed' }),
+    hostEvent(7, 'turnStatusChanged', { status: 'completed' }),
+    hostEvent(8, 'artifactCreated', { artifactId: artifact.artifact_id }),
     hostEvent(9, 'hostStatusChanged', { status: 'busy' }),
   ];
   const confirmed = await api(baseUrl, '/v1/host/events', {
@@ -556,6 +557,7 @@ test('artifact manifests expose authenticated ranged content with GET, HEAD, and
     project_id: setup.project.id, thread_id: thread.id, turn_id: turn.id,
     mime_type: 'image/png', content_base64: bytes.toString('base64'),
     sha256: sha256Bytes(bytes), filename: 'generated.png', kind: 'image',
+    idempotency_key: 'artifact-contract-ranged-content',
   });
   const { baseUrl } = await listen(t, cp);
   const manifest = await api(baseUrl, `/v1/artifacts/${artifact.artifact_id}`, {
@@ -753,6 +755,7 @@ test('snapshot and thread hydration paginate below the byte bound while retainin
     project_id: setup.project.id, thread_id: thread.id, turn_id: turn.id,
     mime_type: 'image/png', content_base64: bytes.toString('base64'),
     sha256: sha256Bytes(bytes), filename: 'bounded.png', kind: 'image',
+    idempotency_key: 'artifact-contract-bounded-pages',
   });
   const { baseUrl } = await listen(t, cp);
 

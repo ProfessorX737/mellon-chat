@@ -9,10 +9,11 @@ import { makeHarness } from './helpers.js';
 test('fresh database applies checksummed migrations once and restart is a no-op', (t) => {
   const harness = makeHarness(t);
   const before = harness.controlPlane.db.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
-  assert.equal(before.length, 3);
+  assert.equal(before.length, 4);
   assert.equal(before[0].name, '001_initial.sql');
   assert.equal(before[1].name, '002_codex_mappings.sql');
   assert.equal(before[2].name, '003_item_status.sql');
+  assert.equal(before[3].name, '004_artifact_idempotency.sql');
   assert.match(before[0].checksum, /^[a-f0-9]{64}$/);
   const status = harness.controlPlane.db.prepare('PRAGMA table_info(items)').all()
     .find((column) => column.name === 'status');
@@ -23,7 +24,7 @@ test('fresh database applies checksummed migrations once and restart is a no-op'
   assert.deepEqual(after, before);
 });
 
-test('item status migration upgrades a database that already applied mappings', (t) => {
+test('item status and artifact idempotency migrations upgrade an existing database in order', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mellon-item-status-upgrade-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const migrations = join(root, 'migrations');
@@ -44,6 +45,15 @@ test('item status migration upgrades a database that already applied mappings', 
   const status = db.prepare('PRAGMA table_info(items)').all().find((column) => column.name === 'status');
   assert.equal(status.notnull, 1);
   assert.equal(status.dflt_value, "'completed'");
+  db.close();
+
+  writeFileSync(join(migrations, '004_artifact_idempotency.sql'), source('004_artifact_idempotency.sql'), { mode: 0o600 });
+  db = openDatabase(database, { migrationDirectory: migrations });
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count, 4);
+  assert.equal(db.prepare(`
+    SELECT COUNT(*) AS count FROM sqlite_schema
+    WHERE type = 'table' AND name = 'artifact_idempotency_receipts'
+  `).get().count, 1);
   db.close();
 });
 

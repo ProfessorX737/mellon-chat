@@ -18,7 +18,12 @@ pub const MAX_PROMPT_BYTES: usize = 128 * 1024;
 pub const MAX_LOCAL_IMAGES: usize = 8;
 pub const MAX_LOCAL_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
 pub const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
-pub const MAX_ARTIFACT_BYTES: u64 = 50 * 1024 * 1024;
+// Generated images are JSON/base64 encoded on the host route. Four MiB remains below the
+// control plane's six MiB default request bound after base64 and envelope overhead.
+pub const MAX_ARTIFACT_BYTES: u64 = 4 * 1024 * 1024;
+pub const MAX_PENDING_ARTIFACTS: usize = 32;
+pub const MAX_PENDING_ARTIFACT_BYTES: u64 = 128 * 1024 * 1024;
+pub const MAX_COMPLETED_ARTIFACT_RECORDS: usize = 4096;
 pub const MAX_ARTIFACT_UPLOAD_REQUEST_BYTES: usize =
     (MAX_ARTIFACT_BYTES as usize).div_ceil(3) * 4 + 64 * 1024;
 pub const MAX_CREDENTIAL_FILE_BYTES: usize = 64 * 1024;
