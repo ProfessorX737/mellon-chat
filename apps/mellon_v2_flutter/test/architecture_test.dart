@@ -73,6 +73,10 @@ void main() {
       'lib/src/state/app_controller.dart',
     ).readAsStringSync();
     final router = File('lib/src/app.dart').readAsStringSync();
+    final main = File('lib/main.dart').readAsStringSync();
+    final webUrlStrategy = File(
+      'lib/src/ui/url_strategy_web.dart',
+    ).readAsStringSync();
     final nginx = File(
       '../../deploy/mellon_v2/nginx.conf.template',
     ).readAsStringSync();
@@ -80,6 +84,8 @@ void main() {
     expect(controller, contains("Uri.parse('mellon-v2://auth/callback')"));
     expect(router, contains("path: '/auth/callback'"));
     expect(router, contains("path: '/callback'"));
+    expect(main, contains('configureUrlStrategy();'));
+    expect(webUrlStrategy, contains('usePathUrlStrategy()'));
     expect(nginx, contains(r'^/(oauth|v1)(/|$)'));
     expect(nginx, isNot(contains(r'^/(auth|oauth|v1)')));
   });

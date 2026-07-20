@@ -6,8 +6,10 @@ import 'src/api/fake_api_transport.dart';
 import 'src/api/http_api_transport.dart';
 import 'src/app.dart';
 import 'src/state/app_controller.dart';
+import 'src/ui/url_strategy.dart';
 
 void main() {
+  configureUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   const synthetic = bool.fromEnvironment('MELLON_SYNTHETIC_AUTH');
   const fakeApi = bool.fromEnvironment('MELLON_FAKE_API');

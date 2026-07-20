@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:54eb1b94-0cfa-4c18-a6ee-cd9e43849d54",
+  "serialNumber": "urn:uuid:625d2ba7-5dbf-4c21-ac93-e53365d98963",
   "version": 1,
   "metadata": {
     "component": {
@@ -574,7 +574,7 @@
         },
         {
           "name": "mellon:dependencyScope",
-          "value": "transitive"
+          "value": "direct main"
         },
         {
           "name": "mellon:lockfile",
