@@ -5,10 +5,11 @@
   "description": "Matrix-free Mellon v2 identity, routing, persistence, media, and audit service",
   "type": "module",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.16.0"
   },
   "scripts": {
     "start": "node src/server.js",
+    "backup": "node src/backup-cli.js",
     "test": "node --test --test-concurrency=1 test/*.test.js"
   }
 }

@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { openDatabase, transaction, json, parseJson } from './database.js';
+import { openDatabase, transaction, json, parseJson, verifyMigrationState } from './database.js';
 import {
   canonicalDigest,
   createEnvelopeCrypto,
@@ -22,8 +22,10 @@ import {
   tokenDigest,
 } from './crypto.js';
 import { HttpError, invariant } from './errors.js';
+import { verifyKeySentinel, verifyOrInitializeKeySentinel } from './key-sentinel.js';
 import {
   enumValue,
+  COMMITTED_MEDIA_STORAGE_KEY,
   object,
   optionalString,
   redact,
@@ -44,7 +46,6 @@ const ATTENTION_EVENTS = new Map([
   ['turn.failed', 'failed'],
   ['turn.interrupted', 'interrupted'],
 ]);
-const FINAL_MEDIA_NAME = /^att_[A-Za-z0-9_-]+\.menc$/;
 const STAGED_MEDIA_NAME = /^\.pending-att_[A-Za-z0-9_-]+\.menc\.tmp$/;
 const MAX_CANONICAL_ARTIFACT_BASE64_BYTES = 64 * 1024 * 1024;
 
@@ -127,12 +128,23 @@ export class ControlPlane {
   constructor(config, { logger = console } = {}) {
     this.config = config;
     this.db = openDatabase(config.dbPath);
-    this.crypto = createEnvelopeCrypto(config.masterKey, config.randomBytes || randomBytes);
     this.logger = logger;
-    mkdirSync(config.mediaRoot, { recursive: true, mode: 0o700 });
-    try { chmodSync(config.mediaRoot, 0o700); } catch { /* best effort */ }
-    this.#reconcileMediaRoot();
-    if (config.testMode) this.#ensureTestAccounts();
+    try {
+      this.crypto = createEnvelopeCrypto(config.masterKey, config.randomBytes || randomBytes);
+      verifyOrInitializeKeySentinel(this.db, {
+        masterKey: config.masterKey,
+        tokenPepper: config.tokenPepper,
+        random: config.randomBytes || randomBytes,
+        now: config.now,
+      });
+      mkdirSync(config.mediaRoot, { recursive: true, mode: 0o700 });
+      try { chmodSync(config.mediaRoot, 0o700); } catch { /* best effort */ }
+      this.#reconcileMediaRoot();
+      if (config.testMode) this.#ensureTestAccounts();
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
   }
 
   close() {
@@ -141,6 +153,21 @@ export class ControlPlane {
 
   now() {
     return this.config.now();
+  }
+
+  isReady() {
+    try {
+      verifyMigrationState(this.db);
+      verifyKeySentinel(this.db, {
+        masterKey: this.config.masterKey,
+        tokenPepper: this.config.tokenPepper,
+      });
+      this.db.exec('BEGIN IMMEDIATE; ROLLBACK');
+      return true;
+    } catch {
+      this.logger.error({ event: 'control_plane.readiness_failed', error_category: 'storage_or_key_check_failed' });
+      return false;
+    }
   }
 
   id(prefix, bytes = 16) {
@@ -154,7 +181,7 @@ export class ControlPlane {
       const present = new Set();
       let removed = false;
       for (const entry of readdirSync(this.config.mediaRoot, { withFileTypes: true })) {
-        if (FINAL_MEDIA_NAME.test(entry.name)) {
+        if (COMMITTED_MEDIA_STORAGE_KEY.test(entry.name)) {
           if (referenced.has(entry.name)) {
             if (!entry.isFile()) throw new Error(`Stored media object is not a regular file: ${entry.name}`);
             present.add(entry.name);

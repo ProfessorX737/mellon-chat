@@ -35,7 +35,7 @@ filesystem RPCs; its finite host-command union is `startTurn`, `steerTurn`,
 ## Repository boundary
 
 - `apps/mellon_v2_flutter`: standalone Flutter package and platform projects.
-- `services/mellon_control_plane`: Node 22+ HTTP service using built-in SQLite
+- `services/mellon_control_plane`: Node 22.16+ HTTP service using built-in SQLite
   and crypto for a dependency-light single-node MVP.
 - `crates/mellon_host_agent`: Rust outbound host and local Codex bridge.
 - `crates/mellon_protocol`: stable Rust Mellon types.
@@ -109,7 +109,9 @@ Durable events receive an autoincrement sequence. Clients request
 `/v1/events?cursor=N&limit=L`, apply only sequences greater than their cursor,
 persist the cursor after state application, and request an authoritative
 snapshot when the retention floor has passed. The MVP uses bounded long polling
-rather than treating a transient socket as persistence.
+rather than treating a transient socket as persistence. This cursor is valid
+only within one database history. Production restore activation needs a
+non-rollback recovery epoch that invalidates every pre-restore client cursor.
 
 Host delivery is at-least-once. Host commands retain their ID and idempotency
 key until acknowledged. The host stores Mellon-to-Codex thread mappings and
@@ -193,7 +195,18 @@ Sensitive JSON and private blobs use AES-256-GCM envelope encryption with
 record identifiers and resource ownership in associated data. The master key
 comes only from the process secret environment in the MVP; production requires
 a KMS/HSM-backed key-encryption key, key rotation, encrypted backups, and restore
-drills. Tokens/pairing codes are stored only as keyed hashes.
+drills. Tokens/pairing codes are stored only as keyed hashes. A persisted
+AES-GCM sentinel with a random challenge and token-pepper HMAC proves both
+configured secrets at startup, readiness, and backup verification. It may be
+initialized automatically only for an empty database; nonempty pre-sentinel
+state fails closed rather than trusting an unprovable pepper.
+
+The isolated backup tool uses SQLite online backup, a streaming fixed-size
+media index, an independent manifest HMAC, and full encrypted-state/media
+verification. It establishes a consistent recovery point but not freshness:
+production activation additionally needs an external recovery epoch and
+revocation watermark so later credentials, cursors, and idempotency receipts
+cannot roll back silently.
 
 SQLite can later be replaced by PostgreSQL without changing the Mellon
 protocol. A multi-node deployment additionally needs a transactional outbox,

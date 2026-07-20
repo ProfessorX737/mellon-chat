@@ -353,10 +353,11 @@ export function createHttpServer(controlPlane) {
       }
 
       if (method === 'GET' && pathname === '/healthz') {
-        status = 200;
+        const ready = controlPlane.isReady();
+        status = ready ? 200 : 503;
         category = 'request.completed';
-        return sendJson(response, 200, {
-          ok: true,
+        return sendJson(response, status, {
+          ok: ready,
           protocol_version: config.protocolVersion,
           auth_mode: config.testMode ? 'synthetic-test-oidc' : 'external-oidc',
         }, config.maxResponseBytes);

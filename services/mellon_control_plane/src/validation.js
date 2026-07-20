@@ -10,6 +10,12 @@ export const ALLOWED_MIME = new Set([
   'text/plain',
 ]);
 
+export const COMMITTED_MEDIA_STORAGE_KEY = /^att_[A-Za-z0-9_-]+\.menc$/;
+
+export function isCommittedMediaStorageKey(value) {
+  return typeof value === 'string' && COMMITTED_MEDIA_STORAGE_KEY.test(value);
+}
+
 export function requiredString(value, name, { min = 1, max = 512, pattern } = {}) {
   invariant(typeof value === 'string', 400, 'invalid_request', `${name} must be a string`);
   const trimmed = value.trim();

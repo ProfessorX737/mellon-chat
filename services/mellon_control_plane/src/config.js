@@ -1,6 +1,7 @@
 import { HttpError } from './errors.js';
 
-const DEFAULT_TEST_KEY = Buffer.alloc(32, 7).toString('base64');
+const DEFAULT_TEST_MASTER_KEY = Buffer.alloc(32, 7).toString('base64');
+const DEFAULT_TEST_TOKEN_PEPPER = Buffer.alloc(32, 11).toString('base64');
 
 function integer(value, fallback, minimum, maximum) {
   const parsed = value === undefined ? fallback : Number.parseInt(value, 10);
@@ -16,7 +17,7 @@ function list(value, fallback = []) {
 }
 
 function parseMasterKey(value, testMode) {
-  const encoded = value || (testMode ? DEFAULT_TEST_KEY : '');
+  const encoded = value || (testMode ? DEFAULT_TEST_MASTER_KEY : '');
   if (!encoded) throw new Error('MELLON_V2_MASTER_KEY is required');
   let key;
   try {
@@ -71,11 +72,11 @@ export function loadConfig(env = process.env, overrides = {}) {
   if (!testMode && !env.MELLON_V2_TOKEN_PEPPER) {
     throw new Error('MELLON_V2_TOKEN_PEPPER is required in production and must be independent from the master key');
   }
-  const pepperEncoded = env.MELLON_V2_TOKEN_PEPPER || (testMode ? DEFAULT_TEST_KEY : '');
+  const pepperEncoded = env.MELLON_V2_TOKEN_PEPPER || (testMode ? DEFAULT_TEST_TOKEN_PEPPER : '');
   const tokenPepper = Buffer.from(pepperEncoded, 'base64');
   if (tokenPepper.length < 16) throw new Error('MELLON_V2_TOKEN_PEPPER must provide at least 128 bits');
-  if (!testMode && tokenPepper.equals(masterKey)) {
-    throw new Error('MELLON_V2_TOKEN_PEPPER must not equal MELLON_V2_MASTER_KEY in production');
+  if (tokenPepper.equals(masterKey)) {
+    throw new Error('MELLON_V2_TOKEN_PEPPER must not equal MELLON_V2_MASTER_KEY');
   }
 
   const config = {

@@ -133,7 +133,10 @@ Controls:
   constraint and returns the original result on retry.
 - Durable events receive one database-assigned, monotonically increasing
   sequence. Clients resume strictly after an acknowledged cursor and reject a
-  lower/equal sequence unless reconciling a snapshot.
+  lower/equal sequence unless reconciling a snapshot. Production restore must
+  change an external recovery epoch and force snapshot hydration; the isolated
+  MVP drill does not claim an older database can safely continue newer client
+  cursors.
 - Host commands are at-least-once. Host effects use stable Mellon and Codex
   correlation identifiers and are acknowledged idempotently.
 - Generated artifacts use an owner-only bounded host queue and a stable,
@@ -181,8 +184,12 @@ history.
 Controls:
 
 - Conversation/event payloads and private artifact metadata use versioned
-  authenticated envelope encryption. Data keys are separated from the
-  database and rotated; backups are encrypted independently.
+  authenticated envelope encryption. The isolated restore drill keeps keys
+  outside the bundle and authenticates its manifest with an independent HMAC
+  key. A persisted encrypted challenge verifies both the master key and token
+  pepper before startup/readiness/backup. Production still requires KMS-backed
+  rotation and an independently encrypted off-host backup envelope because
+  operational SQLite metadata is plaintext.
 - Tokens and pairing codes are stored only as keyed hashes.
 - Artifacts are content addressed with SHA-256, have immutable manifests, and
   are authorized at download time. Ranged responses cannot escape the object's
@@ -194,7 +201,9 @@ Controls:
 
 Residual risk: a compromised live control-plane process has access to active
 decryption keys and routed plaintext. This is a production cutover blocker if
-the relay is required to be content blind.
+the relay is required to be content blind. A valid old bundle is authentic but
+not fresh; without an external revocation watermark/recovery epoch it can
+resurrect credentials and roll back event/idempotency state.
 
 ### Malicious attachment, prompt injection, or tool output
 
@@ -269,6 +278,8 @@ verified:
 - A real external OIDC provider and reviewed OAuth 2.1/PKCE web/native flows.
 - Production TLS and mTLS-equivalent host identity with rotation/revocation.
 - KMS-backed envelope encryption, backup restore, and key rotation drills.
+- A non-rollback recovery epoch/revocation watermark, forced client cursor
+  reset, and post-restore credential rotation drill.
 - A decision on relay content trust. If content blindness is required, adopt
   and review a maintained application-layer protocol/library on every client
   platform before sending real conversations.

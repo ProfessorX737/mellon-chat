@@ -9,11 +9,12 @@ import { makeHarness } from './helpers.js';
 test('fresh database applies checksummed migrations once and restart is a no-op', (t) => {
   const harness = makeHarness(t);
   const before = harness.controlPlane.db.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
-  assert.equal(before.length, 4);
+  assert.equal(before.length, 5);
   assert.equal(before[0].name, '001_initial.sql');
   assert.equal(before[1].name, '002_codex_mappings.sql');
   assert.equal(before[2].name, '003_item_status.sql');
   assert.equal(before[3].name, '004_artifact_idempotency.sql');
+  assert.equal(before[4].name, '005_key_sentinel.sql');
   assert.match(before[0].checksum, /^[a-f0-9]{64}$/);
   const status = harness.controlPlane.db.prepare('PRAGMA table_info(items)').all()
     .find((column) => column.name === 'status');
@@ -22,6 +23,12 @@ test('fresh database applies checksummed migrations once and restart is a no-op'
   harness.restart();
   const after = harness.controlPlane.db.prepare('SELECT * FROM schema_migrations ORDER BY version').all();
   assert.deepEqual(after, before);
+});
+
+test('nonempty pre-sentinel state refuses blind key enrollment', (t) => {
+  const harness = makeHarness(t);
+  harness.controlPlane.db.prepare('DELETE FROM control_plane_key_sentinel WHERE id = 1').run();
+  assert.throws(() => harness.restart(), { code: 'key_sentinel_uninitialized' });
 });
 
 test('item status and artifact idempotency migrations upgrade an existing database in order', (t) => {

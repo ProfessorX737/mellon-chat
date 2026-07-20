@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 import { digest } from '../src/crypto.js';
 import { makeHarness, login } from './helpers.js';
@@ -55,6 +57,31 @@ test('production startup fails closed without complete external OIDC and encrypt
     MELLON_V2_TOKEN_PEPPER: Buffer.alloc(32, 4).toString('base64'),
     MELLON_V2_PROTOCOL_VERSION: '2.0',
   }), /exactly 1\.0/);
+});
+
+test('startup failures log only an allowlisted category without private paths', () => {
+  const privateMarker = 'AUDIT_PRIVATE_PATH_MUST_NOT_LOG';
+  const result = spawnSync(process.execPath, [
+    fileURLToPath(new URL('../src/server.js', import.meta.url)),
+  ], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      MELLON_V2_TEST_MODE: '1',
+      MELLON_V2_DB_PATH: ':memory:',
+      MELLON_V2_MEDIA_ROOT: `/dev/null/${privateMarker}`,
+      MELLON_V2_PORT: '0',
+    },
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.includes(privateMarker), false);
+  const record = result.stderr.split('\n').find((line) => line.startsWith('{'));
+  assert.ok(record);
+  assert.deepEqual(JSON.parse(record), {
+    level: 'fatal',
+    category: 'control_plane.start_failed',
+    error_category: 'ENOTDIR',
+  });
 });
 
 test('fixture-only operations remain unavailable when test mode is disabled', (t) => {

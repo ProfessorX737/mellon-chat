@@ -10,15 +10,7 @@ function checksum(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export function runMigrations(db, directory = migrationsPath, now = Date.now()) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      version INTEGER PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
-      checksum TEXT NOT NULL,
-      applied_at INTEGER NOT NULL
-    )
-  `);
+export function migrationManifest(directory = migrationsPath) {
   const files = readdirSync(directory)
     .filter((name) => name.endsWith('.sql'))
     .sort();
@@ -31,6 +23,11 @@ export function runMigrations(db, directory = migrationsPath, now = Date.now()) 
     const sql = readFileSync(join(directory, name), 'utf8');
     return { version, name, sql, checksum: checksum(sql) };
   });
+  return migrations;
+}
+
+export function verifyMigrationState(db, directory = migrationsPath, { allowPending = false } = {}) {
+  const migrations = migrationManifest(directory);
   const applied = db.prepare('SELECT version, name, checksum FROM schema_migrations ORDER BY version').all();
   for (const row of applied) {
     const migration = migrations[row.version - 1];
@@ -38,6 +35,23 @@ export function runMigrations(db, directory = migrationsPath, now = Date.now()) 
       throw new Error(`Database migration drift detected at version ${row.version}`);
     }
   }
+  if (!allowPending && applied.length !== migrations.length) {
+    throw new Error(`Database migration state is incomplete: ${applied.length}/${migrations.length}`);
+  }
+  return migrations;
+}
+
+export function runMigrations(db, directory = migrationsPath, now = Date.now()) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      checksum TEXT NOT NULL,
+      applied_at INTEGER NOT NULL
+    )
+  `);
+  const migrations = verifyMigrationState(db, directory, { allowPending: true });
+  const applied = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all();
   for (const migration of migrations.slice(applied.length)) {
     db.exec('BEGIN IMMEDIATE');
     try {
