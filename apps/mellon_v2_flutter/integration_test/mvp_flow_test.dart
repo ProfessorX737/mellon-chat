@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:mellon_v2_flutter/src/api/control_plane_client.dart';
 import 'package:mellon_v2_flutter/src/api/fake_api_transport.dart';
 import 'package:mellon_v2_flutter/src/app.dart';
+import 'package:mellon_v2_flutter/src/security/auth_attempt_store_memory.dart';
 import 'package:mellon_v2_flutter/src/security/token_store_memory.dart';
 import 'package:mellon_v2_flutter/src/state/app_controller.dart';
 
@@ -19,6 +20,7 @@ void main() {
           transport: transport,
           baseUri: Uri.parse('https://control.test'),
           tokenStore: PlatformTokenStore(),
+          authAttemptStore: PlatformAuthAttemptStore(),
         ),
         syntheticAuthEnabled: true,
         pollInterval: const Duration(days: 1),

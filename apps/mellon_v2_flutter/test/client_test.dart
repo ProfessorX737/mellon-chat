@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mellon_v2_flutter/src/api/api_transport.dart';
@@ -10,6 +11,15 @@ import 'package:mellon_v2_flutter/src/security/auth_attempt_store_memory.dart'
 import 'package:mellon_v2_flutter/src/security/token_store_memory.dart';
 
 void main() {
+  test('generated protocol tokens always satisfy the server alphabet', () {
+    for (final length in [8, 22, 64]) {
+      final token = generateProtocolToken(length, random: _MaximumRandom());
+      expect(token, hasLength(length));
+      expect(token, matches(RegExp(r'^[A-Za-z0-9_-]+$')));
+      expect(token, isNot(contains('~')));
+    }
+  });
+
   test('PKCE authorization URL exposes only challenge and state', () async {
     final client = ControlPlaneClient(
       transport: FakeApiTransport(),
@@ -348,6 +358,17 @@ void main() {
     expect(await store.read(), isNull);
     client.close();
   });
+}
+
+class _MaximumRandom implements Random {
+  @override
+  bool nextBool() => true;
+
+  @override
+  double nextDouble() => 0.9999999999999999;
+
+  @override
+  int nextInt(int max) => max - 1;
 }
 
 class _GatedTokenTransport implements ApiTransport {

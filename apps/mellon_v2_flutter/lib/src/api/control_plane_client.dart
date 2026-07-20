@@ -12,6 +12,20 @@ import '../security/auth_attempt_store.dart';
 import '../security/token_store.dart';
 import 'api_transport.dart';
 
+const _protocolTokenAlphabet =
+    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
+
+/// Generates a base64url-alphabet token accepted by every Mellon protocol
+/// field that carries client-generated state or idempotency.
+String generateProtocolToken(int length, {Random? random}) {
+  final source = random ?? Random.secure();
+  return List.generate(
+    length,
+    (_) =>
+        _protocolTokenAlphabet[source.nextInt(_protocolTokenAlphabet.length)],
+  ).join();
+}
+
 class AuthorizationAttempt {
   const AuthorizationAttempt({
     required this.authorizationUri,
@@ -937,13 +951,7 @@ class ControlPlaneClient {
   }
 
   String _randomToken(int length) {
-    const alphabet =
-        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~';
-    final random = Random.secure();
-    return List.generate(
-      length,
-      (_) => alphabet[random.nextInt(alphabet.length)],
-    ).join();
+    return generateProtocolToken(length);
   }
 
   String _safeDisplayFilename(String value) {
