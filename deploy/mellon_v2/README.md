@@ -8,14 +8,15 @@ Build release web with pinned, same-origin engine and font resources:
 
 ```sh
 flutter build web --release --no-web-resources-cdn --no-wasm-dry-run \
-  --dart-define=MELLON_SYNTHETIC_AUTH=true \
-  --dart-define=MELLON_CONTROL_PLANE_URL=http://127.0.0.1:<port>
+  --dart-define=MELLON_SYNTHETIC_AUTH=true
 node scripts/mellon_v2/write_build_manifest.mjs \
   apps/mellon_v2_flutter/build/web
 ```
 
 `write_build_manifest.mjs` fails closed if CanvasKit or Roboto would be loaded
-from a third-party CDN. Synthetic auth is for isolated verification only.
+from a third-party CDN. Web always uses its current origin and the nginx
+`/oauth` and `/v1` proxy below; never embed a cross-origin control-plane URL in
+a web release. Synthetic auth is for isolated verification only.
 
 Mount the release `build/web` directory read-only at
 `/usr/share/nginx/html`, mount `nginx.conf.template` read-only at

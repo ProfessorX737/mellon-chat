@@ -41,7 +41,10 @@ check.
 Native refresh credentials belong in Keychain or Android Keystore via secure
 storage. A production browser session uses `HttpOnly`, `Secure`,
 `SameSite=Strict` cookies plus CSRF protection; the synthetic web fixture keeps
-its token only in process memory. No credential may be placed in a URL,
+its token only in process memory. Web stores one session-scoped PKCE
+transaction for at most five minutes so a cross-origin-isolated full-page OIDC
+redirect can complete; success, cancellation, expiry, or malformed state
+deletes it. No credential may be placed in a URL,
 Flutter navigation state, push body, diagnostic log, screenshot, report, or
 command-line argument.
 

@@ -14,10 +14,10 @@ void main() {
   const synthetic = bool.fromEnvironment('MELLON_SYNTHETIC_AUTH');
   const fakeApi = bool.fromEnvironment('MELLON_FAKE_API');
   const configuredBase = String.fromEnvironment('MELLON_CONTROL_PLANE_URL');
-  final baseUri = configuredBase.isNotEmpty
-      ? Uri.parse(configuredBase)
-      : kIsWeb
+  final baseUri = kIsWeb
       ? Uri.parse(Uri.base.origin)
+      : configuredBase.isNotEmpty
+      ? Uri.parse(configuredBase)
       : Uri.parse('http://127.0.0.1:8787');
   final transport = fakeApi
       ? FakeApiTransport()

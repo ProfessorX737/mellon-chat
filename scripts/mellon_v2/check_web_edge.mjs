@@ -48,5 +48,8 @@ if (!template.includes("base-uri 'self'") || template.includes("base-uri 'none'"
 if (!deployment.includes('--no-web-resources-cdn')) {
   throw new Error('Web release instructions must require self-hosted Flutter resources');
 }
+if (deployment.includes('MELLON_CONTROL_PLANE_URL')) {
+  throw new Error('Web release instructions must use the same-origin control-plane proxy');
+}
 
 console.log('Web edge header-inheritance gate passed.');

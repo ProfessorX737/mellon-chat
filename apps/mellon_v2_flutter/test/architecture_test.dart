@@ -89,4 +89,19 @@ void main() {
     expect(nginx, contains(r'^/(oauth|v1)(/|$)'));
     expect(nginx, isNot(contains(r'^/(auth|oauth|v1)')));
   });
+
+  test('web control-plane traffic is same-origin and edge proxied', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    final deployment = File(
+      '../../deploy/mellon_v2/README.md',
+    ).readAsStringSync();
+    final nginx = File(
+      '../../deploy/mellon_v2/nginx.conf.template',
+    ).readAsStringSync();
+    expect(main, contains('final baseUri = kIsWeb'));
+    expect(main, contains('? Uri.parse(Uri.base.origin)'));
+    expect(deployment, isNot(contains('MELLON_CONTROL_PLANE_URL')));
+    expect(nginx, contains(r'^/(oauth|v1)(/|$)'));
+    expect(nginx, contains('proxy_pass http://host.docker.internal:'));
+  });
 }

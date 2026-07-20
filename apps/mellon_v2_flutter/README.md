@@ -14,13 +14,16 @@ Use the repository-pinned Flutter SDK:
 /Users/xavier/mellon-chat/.fvm/flutter_sdk/bin/flutter test
 ```
 
-An isolated synthetic-identity build backed by a real test control plane uses:
+An isolated in-process UI fixture uses:
 
 ```sh
 flutter run -d chrome \
-  --dart-define=MELLON_SYNTHETIC_AUTH=true \
-  --dart-define=MELLON_CONTROL_PLANE_URL=http://127.0.0.1:8788
+  --dart-define=MELLON_FAKE_API=true
 ```
+
+For real synthetic-identity E2E, build release web and use the isolated nginx
+edge in `deploy/mellon_v2`; web always calls the current origin, whose `/oauth`
+and `/v1` routes proxy to the test control plane.
 
 `MELLON_SYNTHETIC_AUTH` only exposes the clearly labelled test identities; it
 still executes the authorization-code S256 PKCE exchange against the configured
@@ -29,7 +32,10 @@ fixture and must never be set in release evidence.
 
 Web defaults to the current origin so an HTTPS deployment can proxy `/oauth`
 and `/v1` without placing tokens in URLs or browser storage. Native rotating
-credentials use Keychain/Android Keystore through secure storage. The local
+credentials use Keychain/Android Keystore through secure storage. Only the
+five-minute pending PKCE transaction is kept in the browser session, allowing
+the cross-origin-isolated OIDC navigation to return safely; bearer tokens
+remain process-local. The local
 loopback cleartext allowances are development-only; production control-plane
 URLs require HTTPS.
 
