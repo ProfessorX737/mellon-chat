@@ -42,6 +42,9 @@ if (template.slice(firstLocation).includes('add_header ')) {
 if (template.includes('gstatic.com') || template.includes('fonts.googleapis.com')) {
   throw new Error('Web edge CSP must not authorize third-party Flutter resources');
 }
+if (!template.includes("base-uri 'self'") || template.includes("base-uri 'none'")) {
+  throw new Error('Web edge CSP must allow only the same-origin Flutter base href');
+}
 if (!deployment.includes('--no-web-resources-cdn')) {
   throw new Error('Web release instructions must require self-hosted Flutter resources');
 }
