@@ -349,6 +349,17 @@ query or `m.thread` relation, zero parent timeline/thread-root requests, and
 separate room/session behavior across two chats. Preserve legacy thread routes
 for read compatibility; do not copy old encrypted history into new rooms.
 
+## Matrix-Free Codex MVP Direction
+
+Treat a future Matrix-free Mellon v2 as an isolated, clean implementation, not
+an incremental Matrix adapter migration: v2 must have no Matrix dependencies or
+Matrix-shaped domain types, while the current app remains untouched until one
+fully verified cutover. Reuse a version-pinned open-source Codex app-server and
+generated schema for the agent runtime, but keep it host-local over stdio or a
+Unix socket behind an authenticated outbound Mellon host/relay; its public
+WebSocket transport is not the mobile protocol and must not be internet-exposed.
+The proprietary OpenAI clients and secure relay are not reusable source.
+
 ## End-To-End Verification
 
 Repository skill: `.agents/skills/flutter-web-e2e-report/SKILL.md`. Use it for
