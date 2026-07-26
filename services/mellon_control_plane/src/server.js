@@ -23,7 +23,7 @@ try {
       category: 'control_plane.started',
       host: config.host,
       port: typeof address === 'object' ? address.port : config.port,
-      auth_mode: config.testMode ? 'synthetic-test-oidc' : 'external-oidc',
+      auth_mode: config.authMode,
       protocol_version: config.protocolVersion,
     }));
   });

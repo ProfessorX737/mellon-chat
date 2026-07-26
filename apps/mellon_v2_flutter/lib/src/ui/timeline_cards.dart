@@ -47,25 +47,19 @@ class _MessageCard extends StatelessWidget {
     child: Align(
       alignment: user ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 700),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        constraints: BoxConstraints(maxWidth: user ? 620 : 780),
+        padding: user
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+            : const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
-          color: user ? MellonColors.forest : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(user ? 20 : 5),
-            bottomRight: Radius.circular(user ? 5 : 20),
-          ),
-          border: user
-              ? null
-              : Border.all(color: MellonColors.ink.withValues(alpha: 0.09)),
+          color: user ? MellonColors.mint : Colors.transparent,
+          borderRadius: user ? BorderRadius.circular(18) : null,
         ),
         child: SelectableText(
           item.text,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: user ? Colors.white : MellonColors.ink,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyLarge?.copyWith(color: MellonColors.ink),
         ),
       ),
     ),

@@ -70,6 +70,75 @@ test('production startup fails closed without complete external OIDC and encrypt
   }), /exactly 1\.0/);
 });
 
+test('Cloudflare Access configuration requires exact allowed and admin emails', () => {
+  const base = {
+    MELLON_V2_TEST_MODE: '1',
+    MELLON_V2_CLOUDFLARE_ACCESS_TEAM_DOMAIN:
+      'silent-poetry-5035.cloudflareaccess.com',
+    MELLON_V2_CLOUDFLARE_ACCESS_AUD: 'audience_tag_1234567890',
+    MELLON_V2_CLOUDFLARE_ACCESS_ALLOWED_EMAILS:
+      'owner@example.test,guest@gmail.com',
+    MELLON_V2_CLOUDFLARE_ACCESS_ADMIN_EMAILS: 'owner@example.test',
+  };
+  const configured = loadConfig(base);
+  assert.equal(configured.authMode, 'cloudflare-access');
+  assert.equal(
+    configured.cloudflareAccess.jwksUri,
+    'https://silent-poetry-5035.cloudflareaccess.com/cdn-cgi/access/certs',
+  );
+  assert.deepEqual(
+    configured.cloudflareAccess.adminEmails,
+    ['owner@example.test'],
+  );
+  assert.throws(
+    () => loadConfig({
+      ...base,
+      MELLON_V2_CLOUDFLARE_ACCESS_ADMIN_EMAILS: 'stranger@example.test',
+    }),
+    /admin emails must also be allowed/,
+  );
+  assert.throws(
+    () => loadConfig({
+      ...base,
+      MELLON_V2_CLOUDFLARE_ACCESS_ALLOWED_EMAILS: '@gmail.com',
+    }),
+    /unique valid email addresses/,
+  );
+  assert.throws(
+    () => loadConfig({
+      ...base,
+      MELLON_V2_OIDC_ISSUER: 'https://identity.example',
+    }),
+    /exactly one external authentication mode/,
+  );
+});
+
+test('switching to Cloudflare Access revokes every synthetic session', (t) => {
+  const harness = makeHarness(t);
+  const synthetic = login(harness.controlPlane, 'admin');
+  assert.equal(
+    harness.controlPlane.authenticateAccess(
+      synthetic.tokens.access_token,
+    ).userId,
+    'usr_test-admin',
+  );
+
+  harness.config.authMode = 'cloudflare-access';
+  harness.restart();
+  assert.throws(
+    () => harness.controlPlane.authenticateAccess(
+      synthetic.tokens.access_token,
+    ),
+    { code: 'invalid_token' },
+  );
+  assert.throws(
+    () => harness.controlPlane.refreshDeviceToken(
+      synthetic.tokens.refresh_token,
+    ),
+    { code: 'credential_revoked' },
+  );
+});
+
 test('startup failures log only an allowlisted category without private paths', () => {
   const privateMarker = 'AUDIT_PRIVATE_PATH_MUST_NOT_LOG';
   const result = spawnSync(process.execPath, [

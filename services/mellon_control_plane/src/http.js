@@ -3,7 +3,10 @@ import { URL } from 'node:url';
 import { digest } from './crypto.js';
 import { HttpError, invariant } from './errors.js';
 import { validateOAuthClient } from './config.js';
-import { createOidcVerifier } from './oidc.js';
+import {
+  createCloudflareAccessVerifier,
+  createOidcVerifier,
+} from './oidc.js';
 import { object, parseRange, requiredString } from './validation.js';
 import {
   PROTOCOL_VERSION,
@@ -312,7 +315,12 @@ async function completeExternalOidc(controlPlane, oidcVerifier, url) {
 
 export function createHttpServer(controlPlane) {
   const config = controlPlane.config;
-  const oidcVerifier = config.testMode ? null : createOidcVerifier(config);
+  const oidcVerifier = config.authMode === 'external-oidc'
+    ? createOidcVerifier(config)
+    : null;
+  const cloudflareAccessVerifier = config.authMode === 'cloudflare-access'
+    ? createCloudflareAccessVerifier(config)
+    : null;
   const server = createNodeServer(async (request, response) => {
     const started = Date.now();
     const requestIdHeader = request.headers['x-request-id'];
@@ -367,7 +375,7 @@ export function createHttpServer(controlPlane) {
         return sendJson(response, status, {
           ok: ready,
           protocol_version: config.protocolVersion,
-          auth_mode: config.testMode ? 'synthetic-test-oidc' : 'external-oidc',
+          auth_mode: config.authMode,
         }, config.maxResponseBytes);
       }
 
@@ -383,7 +391,39 @@ export function createHttpServer(controlPlane) {
         invariant(typeof appState === 'string' && appState.length >= 8 && appState.length <= 512,
           400, 'invalid_request', 'OAuth state is required');
         validateOAuthClient(config, clientId, redirectUri);
-        if (config.testMode) {
+        if (config.authMode === 'cloudflare-access') {
+          const assertion = request.headers['cf-access-jwt-assertion'];
+          invariant(
+            typeof assertion === 'string' && assertion.length > 0,
+            401,
+            'access_identity_missing',
+            'Cloudflare Access identity is required',
+          );
+          const identity = await cloudflareAccessVerifier.verify(assertion);
+          const isAdmin = config.cloudflareAccess.adminEmails
+            .includes(identity.email);
+          const userId = controlPlane.upsertExternalUser({
+            issuer: config.cloudflareAccess.issuer,
+            subject: identity.subject,
+            displayName: identity.name || identity.email,
+            roles: isAdmin
+              ? ['viewer', 'controller', 'approver', 'admin']
+              : ['viewer', 'controller'],
+          });
+          const code = controlPlane.issueAuthorizationCode({
+            userId,
+            clientId,
+            redirectUri,
+            codeChallenge,
+          });
+          const destination = new URL(redirectUri);
+          destination.searchParams.set('code', code);
+          destination.searchParams.set('state', appState);
+          status = 302;
+          category = 'oauth.access_authorized';
+          return redirect(response, destination.toString());
+        }
+        if (config.authMode === 'synthetic-test-oidc') {
           const code = controlPlane.createAuthorizationCode({
             account: url.searchParams.get('account'), clientId, redirectUri, codeChallenge,
           });
@@ -409,7 +449,8 @@ export function createHttpServer(controlPlane) {
         return redirect(response, destination.toString());
       }
 
-      if (method === 'GET' && pathname === '/oauth/callback' && !config.testMode) {
+      if (method === 'GET' && pathname === '/oauth/callback' &&
+          config.authMode === 'external-oidc') {
         const destination = await completeExternalOidc(controlPlane, oidcVerifier, url);
         status = 302;
         category = 'oauth.external_completed';

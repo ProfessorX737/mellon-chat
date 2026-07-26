@@ -239,11 +239,11 @@ class _SignInPageState extends State<SignInPage> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
+                  constraints: const BoxConstraints(maxWidth: 420),
                   child: Card(
                     color: MellonColors.paper.withValues(alpha: 0.94),
                     child: Padding(
-                      padding: const EdgeInsets.all(30),
+                      padding: const EdgeInsets.all(24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -256,7 +256,7 @@ class _SignInPageState extends State<SignInPage> {
                               syntheticAuth: controller.syntheticAuthEnabled,
                             ),
                           ],
-                          const SizedBox(height: 30),
+                          const SizedBox(height: 24),
                           Text(
                             'Your work,\nwithin reach.',
                             style: Theme.of(context).textTheme.displaySmall,
@@ -266,7 +266,7 @@ class _SignInPageState extends State<SignInPage> {
                             'Securely guide your coding agents from web or mobile, with clear approvals and durable progress.',
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 22),
                           if (!_awaitingCode)
                             SizedBox(
                               width: double.infinity,
@@ -449,7 +449,7 @@ class WorkspacePage extends StatelessWidget {
   );
 
   Widget _build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 920;
+    final wide = MediaQuery.sizeOf(context).width >= 880;
     final sidebar = ProjectSidebar(
       controller: controller,
       selectedProjectId: projectId,
@@ -466,7 +466,7 @@ class WorkspacePage extends StatelessWidget {
           );
 
     return Scaffold(
-      drawer: wide ? null : Drawer(width: 330, child: sidebar),
+      drawer: wide ? null : Drawer(width: 290, child: sidebar),
       appBar: wide
           ? null
           : AppBar(
@@ -486,7 +486,7 @@ class WorkspacePage extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                if (wide) SizedBox(width: 326, child: sidebar),
+                if (wide) SizedBox(width: 260, child: sidebar),
                 if (wide) const VerticalDivider(width: 1),
                 Expanded(child: body),
               ],
@@ -525,7 +525,7 @@ class ProjectSidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 12, 14),
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
             child: Row(
               children: [
                 const Expanded(child: _BrandMark(dark: true)),
@@ -538,7 +538,7 @@ class ProjectSidebar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
             child: FilledButton.tonalIcon(
               key: const ValueKey('new-project'),
               onPressed: () async {
@@ -558,18 +558,18 @@ class ProjectSidebar extends StatelessWidget {
           ),
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
               itemCount: controller.projects.length,
               itemBuilder: (context, index) {
                 final project = controller.projects[index];
                 final conversations = controller.conversationsFor(project.id);
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(9, 8, 4, 7),
+                        padding: const EdgeInsets.fromLTRB(8, 5, 2, 3),
                         child: Row(
                           children: [
                             Expanded(
@@ -580,7 +580,7 @@ class ProjectSidebar extends StatelessWidget {
                                 style: Theme.of(context).textTheme.labelSmall
                                     ?.copyWith(
                                       fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.1,
+                                      letterSpacing: 0.8,
                                       color: MellonColors.ink.withValues(
                                         alpha: 0.62,
                                       ),
@@ -601,7 +601,7 @@ class ProjectSidebar extends StatelessWidget {
                                   );
                                 }
                               },
-                              icon: const Icon(Icons.add, size: 20),
+                              icon: const Icon(Icons.add, size: 18),
                             ),
                           ],
                         ),
@@ -619,7 +619,7 @@ class ProjectSidebar extends StatelessWidget {
                         ),
                       if (conversations.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 4, 8, 8),
+                          padding: const EdgeInsets.fromLTRB(9, 3, 8, 6),
                           child: Text(
                             'No active conversations',
                             style: Theme.of(context).textTheme.bodySmall,
@@ -632,28 +632,34 @@ class ProjectSidebar extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(8),
             child: Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.56),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
                   CircleAvatar(
+                    radius: 16,
                     backgroundColor: MellonColors.forest,
                     foregroundColor: Colors.white,
                     child: Text(controller.currentUser?.initial ?? 'M'),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           controller.currentUser?.displayName ?? 'Mellon user',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         Text(
                           controller.currentUser?.roleLabel ?? 'Viewer',
@@ -876,20 +882,20 @@ class _ConversationNavTile extends StatelessWidget {
     label: 'Conversation ${conversation.title}',
     child: Container(
       key: ValueKey('nav-${conversation.id}'),
-      margin: const EdgeInsets.only(bottom: 4),
+      margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
         color: selected ? Colors.white.withValues(alpha: 0.86) : null,
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(8),
         border: selected
             ? Border.all(color: MellonColors.ink.withValues(alpha: 0.08))
             : null,
       ),
       child: ListTile(
-        minTileHeight: 52,
+        minTileHeight: 40,
         onTap: onTap,
         leading: Icon(
           Icons.chat_bubble_outline,
-          size: 19,
+          size: 17,
           color: selected ? MellonColors.forest : MellonColors.ink,
         ),
         title: Text(
@@ -897,8 +903,8 @@ class _ConversationNavTile extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 14,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 13.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
         trailing: PopupMenuButton<String>(
@@ -920,21 +926,21 @@ class WorkspaceOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           children: [
             Container(
-              width: 78,
-              height: 78,
+              width: 56,
+              height: 56,
               decoration: const BoxDecoration(
                 color: MellonColors.mint,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.spa_outlined, size: 36),
+              child: const Icon(Icons.spa_outlined, size: 26),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             Text(
               'Choose a conversation',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -944,7 +950,7 @@ class WorkspaceOverview extends StatelessWidget {
               'Each conversation is an independent work session with its own history, model, and execution boundary.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 26),
+            const SizedBox(height: 20),
             Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -1090,17 +1096,27 @@ class _ConversationPageState extends State<ConversationPage> {
               : ListView.separated(
                   key: ValueKey('timeline-${widget.threadId}'),
                   controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
                   itemCount: items.length + (thinking ? 1 : 0),
-                  separatorBuilder: (_, _) => const SizedBox(height: 13),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     if (index == items.length) {
-                      return const _ThinkingIndicator();
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 780),
+                          child: const _ThinkingIndicator(),
+                        ),
+                      );
                     }
-                    return TimelineCard(
-                      key: ValueKey(items[index].id),
-                      item: items[index],
-                      controller: controller,
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 780),
+                        child: TimelineCard(
+                          key: ValueKey(items[index].id),
+                          item: items[index],
+                          controller: controller,
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -1132,7 +1148,7 @@ class _ConversationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final host = controller.host(conversation.hostId);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
       child: Row(
         children: [
           Expanded(
@@ -1145,7 +1161,7 @@ class _ConversationHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Row(
                   children: [
                     Container(
@@ -1171,7 +1187,7 @@ class _ConversationHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           _CompactSelector(
             tooltip: 'Select model',
             icon: Icons.auto_awesome_outlined,
@@ -1215,28 +1231,28 @@ class _CompactSelector extends StatelessWidget {
       button: true,
       label: '$tooltip. ${labels[value] ?? value}',
       child: Container(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
           color: MellonColors.canvas,
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 19),
-            const SizedBox(width: 7),
+            Icon(icon, size: 17),
+            const SizedBox(width: 6),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 118),
               child: Text(
                 labels[value] ?? value,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const Icon(Icons.arrow_drop_down, size: 18),
+            const Icon(Icons.arrow_drop_down, size: 16),
           ],
         ),
       ),
@@ -1251,14 +1267,14 @@ class _EmptyConversation extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.waving_hand_outlined, size: 42),
-            const SizedBox(height: 18),
+            const Icon(Icons.waving_hand_outlined, size: 32),
+            const SizedBox(height: 14),
             Text(
               'Start “$title”',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -1286,10 +1302,10 @@ class _ThinkingIndicator extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         key: const ValueKey('thinking-indicator'),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: MellonColors.mint,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(10),
         ),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
@@ -1299,10 +1315,10 @@ class _ThinkingIndicator extends StatelessWidget {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 10),
+            SizedBox(width: 8),
             Text(
               'Working on it…',
-              style: TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -1335,97 +1351,122 @@ class _Composer extends StatelessWidget {
     final unavailable = controller.syncStatus != SyncStatus.connected;
     return Material(
       color: MellonColors.paper,
-      child: Container(
+      child: Padding(
         padding: EdgeInsets.fromLTRB(
-          18,
-          pending.isEmpty ? 12 : 8,
-          18,
-          12 + MediaQuery.paddingOf(context).bottom,
+          16,
+          6,
+          16,
+          14 + MediaQuery.paddingOf(context).bottom,
         ),
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: MellonColors.ink.withValues(alpha: 0.1)),
-          ),
-        ),
-        child: Column(
-          children: [
-            if (pending.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final attachment in pending)
-                      InputChip(
-                        avatar: Icon(
-                          attachment.mimeType.startsWith('image/')
-                              ? Icons.image_outlined
-                              : Icons.attach_file,
-                          size: 18,
-                        ),
-                        label: Text(attachment.name),
-                        onDeleted: () => controller.removePendingAttachment(
-                          threadId,
-                          attachment.id,
-                        ),
-                      ),
-                  ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 780),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF4F4F4),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: MellonColors.ink.withValues(alpha: 0.08),
                 ),
-              ),
-            if (pending.isNotEmpty) const SizedBox(height: 7),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 920),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton.filledTonal(
-                    key: const ValueKey('attachment-picker'),
-                    tooltip: 'Attach image or file',
-                    onPressed: unavailable ? null : onAttach,
-                    icon: const Icon(Icons.add),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
                   ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('composer'),
-                      controller: textController,
-                      enabled: !unavailable,
-                      minLines: 1,
-                      maxLines: 6,
-                      textInputAction: TextInputAction.newline,
-                      decoration: InputDecoration(
-                        hintText: unavailable
-                            ? 'Reconnect to continue'
-                            : thinking
-                            ? 'Steer the active turn…'
-                            : 'Message the agent…',
+                ],
+              ),
+              child: Column(
+                children: [
+                  if (pending.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 9, 12, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 7,
+                          runSpacing: 5,
+                          children: [
+                            for (final attachment in pending)
+                              InputChip(
+                                avatar: Icon(
+                                  attachment.mimeType.startsWith('image/')
+                                      ? Icons.image_outlined
+                                      : Icons.attach_file,
+                                  size: 17,
+                                ),
+                                label: Text(attachment.name),
+                                onDeleted: () =>
+                                    controller.removePendingAttachment(
+                                      threadId,
+                                      attachment.id,
+                                    ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 9),
-                  if (thinking)
-                    IconButton.outlined(
-                      key: const ValueKey('interrupt-turn'),
-                      tooltip: 'Interrupt turn',
-                      onPressed: () => controller.interrupt(threadId),
-                      icon: const Icon(Icons.stop_rounded),
-                    ),
-                  if (thinking) const SizedBox(width: 7),
-                  IconButton.filled(
-                    key: const ValueKey('send-message'),
-                    tooltip: thinking
-                        ? 'Send steering message'
-                        : 'Send message',
-                    onPressed: unavailable ? null : onSubmit,
-                    icon: Icon(
-                      thinking ? Icons.turn_right : Icons.arrow_upward,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        key: const ValueKey('attachment-picker'),
+                        tooltip: 'Attach image or file',
+                        onPressed: unavailable ? null : onAttach,
+                        icon: const Icon(Icons.add, size: 21),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('composer'),
+                          controller: textController,
+                          enabled: !unavailable,
+                          minLines: 1,
+                          maxLines: 6,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 12,
+                            ),
+                            hintText: unavailable
+                                ? 'Reconnect to continue'
+                                : thinking
+                                ? 'Steer the active turn…'
+                                : 'Message the agent…',
+                          ),
+                        ),
+                      ),
+                      if (thinking)
+                        IconButton(
+                          key: const ValueKey('interrupt-turn'),
+                          tooltip: 'Interrupt turn',
+                          onPressed: () => controller.interrupt(threadId),
+                          icon: const Icon(Icons.stop_rounded, size: 19),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 4, 5, 4),
+                        child: IconButton.filled(
+                          key: const ValueKey('send-message'),
+                          tooltip: thinking
+                              ? 'Send steering message'
+                              : 'Send message',
+                          onPressed: unavailable ? null : onSubmit,
+                          icon: Icon(
+                            thinking ? Icons.turn_right : Icons.arrow_upward,
+                            size: 19,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

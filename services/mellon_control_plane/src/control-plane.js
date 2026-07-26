@@ -140,7 +140,12 @@ export class ControlPlane {
       mkdirSync(config.mediaRoot, { recursive: true, mode: 0o700 });
       try { chmodSync(config.mediaRoot, 0o700); } catch { /* best effort */ }
       this.#reconcileMediaRoot();
-      if (config.testMode) this.#ensureTestAccounts();
+      if (config.testMode) {
+        this.#ensureTestAccounts();
+        if (config.authMode !== 'synthetic-test-oidc') {
+          this.#revokeSyntheticSessions();
+        }
+      }
     } catch (error) {
       this.db.close();
       throw error;
@@ -237,21 +242,65 @@ export class ControlPlane {
     }
   }
 
-  upsertExternalUser({ issuer, subject, displayName }) {
+  #revokeSyntheticSessions() {
+    const now = this.now();
+    transaction(this.db, () => {
+      const users = `
+        SELECT id FROM users WHERE issuer = 'mellon:test'
+      `;
+      this.db.prepare(`
+        UPDATE device_tokens SET revoked_at = COALESCE(revoked_at, ?)
+        WHERE user_id IN (${users})
+      `).run(now);
+      this.db.prepare(`
+        UPDATE devices SET revoked_at = COALESCE(revoked_at, ?)
+        WHERE user_id IN (${users})
+      `).run(now);
+      this.db.prepare(`
+        UPDATE oauth_codes SET used_at = COALESCE(used_at, ?)
+        WHERE user_id IN (${users})
+      `).run(now);
+      this.db.prepare(`
+        UPDATE pairing_codes SET used_at = COALESCE(used_at, ?)
+        WHERE user_id IN (${users})
+      `).run(now);
+    });
+  }
+
+  upsertExternalUser({
+    issuer,
+    subject,
+    displayName,
+    roles = ['viewer', 'controller'],
+  }) {
     requiredString(issuer, 'issuer', { max: 512 });
     requiredString(subject, 'subject', { max: 512 });
+    invariant(
+      Array.isArray(roles) &&
+        roles.length >= 1 &&
+        roles.every((role) =>
+          ['viewer', 'controller', 'approver', 'admin'].includes(role)),
+      500,
+      'invalid_role_configuration',
+      'External identity roles are invalid',
+    );
     const now = this.now();
     const existing = this.db.prepare('SELECT * FROM users WHERE issuer = ? AND subject = ?').get(issuer, subject);
     if (existing) {
-      this.db.prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?')
-        .run(requiredString(displayName || 'Mellon user', 'display_name', { max: 128 }), now, existing.id);
+      this.db.prepare('UPDATE users SET display_name = ?, roles_json = ?, updated_at = ? WHERE id = ?')
+        .run(
+          requiredString(displayName || 'Mellon user', 'display_name', { max: 128 }),
+          json(roles),
+          now,
+          existing.id,
+        );
       return existing.id;
     }
     const userId = this.id('usr');
     this.db.prepare(`
       INSERT INTO users(id, issuer, subject, display_name, roles_json, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(userId, issuer, subject, displayName || 'Mellon user', json(['viewer', 'controller']), now, now);
+    `).run(userId, issuer, subject, displayName || 'Mellon user', json(roles), now, now);
     return userId;
   }
 

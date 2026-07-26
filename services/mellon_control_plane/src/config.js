@@ -33,6 +33,24 @@ export function loadConfig(env = process.env, overrides = {}) {
   const testMode = env.MELLON_V2_TEST_MODE === '1';
   const protocolVersion = env.MELLON_V2_PROTOCOL_VERSION || '1.0';
   if (protocolVersion !== '1.0') throw new Error('MELLON_V2_PROTOCOL_VERSION must be exactly 1.0');
+  const cloudflareAccess = {
+    teamDomain: env.MELLON_V2_CLOUDFLARE_ACCESS_TEAM_DOMAIN,
+    audience: env.MELLON_V2_CLOUDFLARE_ACCESS_AUD,
+    allowedEmails: list(env.MELLON_V2_CLOUDFLARE_ACCESS_ALLOWED_EMAILS)
+      .map((email) => email.toLowerCase()),
+    adminEmails: list(env.MELLON_V2_CLOUDFLARE_ACCESS_ADMIN_EMAILS)
+      .map((email) => email.toLowerCase()),
+    clockSkewMs: integer(
+      env.MELLON_V2_CLOUDFLARE_ACCESS_CLOCK_SKEW_SECONDS,
+      60,
+      0,
+      300,
+    ) * 1000,
+  };
+  const cloudflareAccessConfigured = Object.entries(cloudflareAccess)
+    .some(([key, value]) => key !== 'clockSkewMs' && (
+      Array.isArray(value) ? value.length > 0 : Boolean(value)
+    ));
   const oidc = {
     issuer: env.MELLON_V2_OIDC_ISSUER,
     authorizationEndpoint: env.MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT,
@@ -46,27 +64,81 @@ export function loadConfig(env = process.env, overrides = {}) {
       .map((email) => email.toLowerCase()),
     clockSkewMs: integer(env.MELLON_V2_OIDC_CLOCK_SKEW_SECONDS, 60, 0, 300) * 1000,
   };
-  if (!testMode) {
-    const missing = Object.entries(oidc)
+  const oidcConfigured = Object.entries(oidc)
+    .some(([key, value]) => key !== 'clockSkewMs' && (
+      Array.isArray(value) ? value.length > 0 : Boolean(value)
+    ));
+  if (cloudflareAccessConfigured && oidcConfigured) {
+    throw new Error('Configure exactly one external authentication mode');
+  }
+  const authMode = cloudflareAccessConfigured
+    ? 'cloudflare-access'
+    : (testMode ? 'synthetic-test-oidc' : 'external-oidc');
+  const validateEmailList = (name, emails, { required = true } = {}) => {
+    if ((required && emails.length === 0) ||
+        new Set(emails).size !== emails.length ||
+        emails.some((email) =>
+          email.length < 3 || email.length > 254 || !/^[^@\s]+@[^@\s]+$/.test(email))) {
+      throw new Error(`${name} must contain unique valid email addresses`);
+    }
+  };
+  if (cloudflareAccessConfigured) {
+    const missing = Object.entries(cloudflareAccess)
       .filter(([key, value]) =>
-        key !== 'clientSecret' && key !== 'clockSkewMs' &&
+        key !== 'adminEmails' && key !== 'clockSkewMs' &&
         (!value || (Array.isArray(value) && value.length === 0)))
       .map(([key]) => key);
     if (missing.length) {
-      throw new Error(`Production authentication is disabled: missing external OIDC configuration: ${missing.join(', ')}`);
+      throw new Error(`Cloudflare Access authentication is disabled: missing configuration: ${missing.join(', ')}`);
     }
-    for (const name of [
-      'issuer', 'authorizationEndpoint', 'tokenEndpoint', 'userinfoEndpoint',
-      'jwksUri', 'callbackUri',
-    ]) {
-      let parsed;
-      try { parsed = new URL(oidc[name]); } catch { throw new Error(`External OIDC ${name} must be an absolute URL`); }
-      if (parsed.protocol !== 'https:') throw new Error(`External OIDC ${name} must use HTTPS`);
+    let team;
+    try { team = new URL(`https://${cloudflareAccess.teamDomain}`); } catch {
+      throw new Error('MELLON_V2_CLOUDFLARE_ACCESS_TEAM_DOMAIN must be a hostname');
     }
-    if (new Set(oidc.allowedEmails).size !== oidc.allowedEmails.length ||
-        oidc.allowedEmails.some((email) =>
-          email.length < 3 || email.length > 254 || !/^[^@\s]+@[^@\s]+$/.test(email))) {
-      throw new Error('MELLON_V2_OIDC_ALLOWED_EMAILS must contain unique valid email addresses');
+    if (team.hostname !== cloudflareAccess.teamDomain ||
+        team.pathname !== '/' ||
+        !team.hostname.endsWith('.cloudflareaccess.com')) {
+      throw new Error('MELLON_V2_CLOUDFLARE_ACCESS_TEAM_DOMAIN must be an exact cloudflareaccess.com hostname');
+    }
+    if (!/^[A-Za-z0-9_-]{16,256}$/.test(cloudflareAccess.audience)) {
+      throw new Error('MELLON_V2_CLOUDFLARE_ACCESS_AUD is invalid');
+    }
+    validateEmailList(
+      'MELLON_V2_CLOUDFLARE_ACCESS_ALLOWED_EMAILS',
+      cloudflareAccess.allowedEmails,
+    );
+    validateEmailList(
+      'MELLON_V2_CLOUDFLARE_ACCESS_ADMIN_EMAILS',
+      cloudflareAccess.adminEmails,
+      { required: false },
+    );
+    if (cloudflareAccess.adminEmails.some((email) =>
+      !cloudflareAccess.allowedEmails.includes(email))) {
+      throw new Error('Cloudflare Access admin emails must also be allowed emails');
+    }
+    cloudflareAccess.issuer = `https://${cloudflareAccess.teamDomain}`;
+    cloudflareAccess.jwksUri =
+      `${cloudflareAccess.issuer}/cdn-cgi/access/certs`;
+  }
+  if (!testMode) {
+    if (!cloudflareAccessConfigured) {
+      const missing = Object.entries(oidc)
+        .filter(([key, value]) =>
+          key !== 'clientSecret' && key !== 'clockSkewMs' &&
+          (!value || (Array.isArray(value) && value.length === 0)))
+        .map(([key]) => key);
+      if (missing.length) {
+        throw new Error(`Production authentication is disabled: missing external OIDC configuration: ${missing.join(', ')}`);
+      }
+      for (const name of [
+        'issuer', 'authorizationEndpoint', 'tokenEndpoint', 'userinfoEndpoint',
+        'jwksUri', 'callbackUri',
+      ]) {
+        let parsed;
+        try { parsed = new URL(oidc[name]); } catch { throw new Error(`External OIDC ${name} must be an absolute URL`); }
+        if (parsed.protocol !== 'https:') throw new Error(`External OIDC ${name} must use HTTPS`);
+      }
+      validateEmailList('MELLON_V2_OIDC_ALLOWED_EMAILS', oidc.allowedEmails);
     }
     if (!env.MELLON_V2_DB_PATH || env.MELLON_V2_DB_PATH === ':memory:') {
       throw new Error('MELLON_V2_DB_PATH must select persistent storage in production');
@@ -95,6 +167,8 @@ export function loadConfig(env = process.env, overrides = {}) {
 
   const config = {
     testMode,
+    authMode,
+    cloudflareAccess,
     oidc,
     masterKey,
     tokenPepper,
@@ -133,6 +207,11 @@ export function loadConfig(env = process.env, overrides = {}) {
     randomBytes: undefined,
     ...overrides,
   };
+  if (!Object.hasOwn(overrides, 'authMode')) {
+    config.authMode = cloudflareAccessConfigured
+      ? 'cloudflare-access'
+      : (config.testMode ? 'synthetic-test-oidc' : 'external-oidc');
+  }
   config.hostSweepIntervalMs = Math.min(config.hostSweepIntervalMs, Math.max(1, Math.floor(config.hostOfflineMs / 3)));
   for (const origin of config.allowedOrigins) {
     let parsed;

@@ -13,25 +13,29 @@ function invalidIdToken() {
   return new HttpError(502, 'oidc_invalid_id_token', 'External identity provider returned an invalid ID token');
 }
 
-function decodeSegment(segment, maximum) {
+function invalidAccessToken() {
+  return new HttpError(401, 'invalid_access_identity', 'Cloudflare Access identity is invalid');
+}
+
+function decodeSegment(segment, maximum, invalid = invalidIdToken) {
   if (typeof segment !== 'string' || segment.length === 0 || segment.length > maximum ||
       !/^[A-Za-z0-9_-]+$/.test(segment)) {
-    throw invalidIdToken();
+    throw invalid();
   }
   const bytes = Buffer.from(segment, 'base64url');
-  if (bytes.toString('base64url') !== segment) throw invalidIdToken();
+  if (bytes.toString('base64url') !== segment) throw invalid();
   return bytes;
 }
 
-function decodeJsonSegment(segment, maximum) {
-  const bytes = decodeSegment(segment, maximum);
+function decodeJsonSegment(segment, maximum, invalid = invalidIdToken) {
+  const bytes = decodeSegment(segment, maximum, invalid);
   let value;
   try {
     value = JSON.parse(bytes.toString('utf8'));
   } catch {
-    throw invalidIdToken();
+    throw invalid();
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalidIdToken();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid();
   return value;
 }
 
@@ -165,6 +169,203 @@ export function createOidcVerifier(config) {
         preferredUsername: typeof claims.preferred_username === 'string'
           ? claims.preferred_username
           : null,
+      };
+    },
+  };
+}
+
+export function createCloudflareAccessVerifier(config) {
+  const fetchImpl = config.cloudflareAccessFetch || globalThis.fetch;
+  let cachedJwks = null;
+
+  async function fetchJwks(forceRefresh = false) {
+    const now = config.now();
+    if (!forceRefresh && cachedJwks && cachedJwks.expiresAt > now) {
+      return cachedJwks.keys;
+    }
+    let response;
+    try {
+      response = await fetchImpl(config.cloudflareAccess.jwksUri, {
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(config.requestTimeoutMs),
+      });
+    } catch {
+      throw new HttpError(
+        502,
+        'access_jwks_unavailable',
+        'Cloudflare Access signing keys are unavailable',
+      );
+    }
+    invariant(
+      response?.ok,
+      502,
+      'access_jwks_unavailable',
+      'Cloudflare Access signing keys are unavailable',
+    );
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new HttpError(
+        502,
+        'access_invalid_jwks',
+        'Cloudflare Access signing keys are invalid',
+      );
+    }
+    invariant(
+      body && Array.isArray(body.keys) &&
+        body.keys.length > 0 && body.keys.length <= MAX_JWKS_KEYS,
+      502,
+      'access_invalid_jwks',
+      'Cloudflare Access signing keys are invalid',
+    );
+    cachedJwks = {
+      keys: body.keys,
+      expiresAt: now + JWKS_CACHE_TTL_MS,
+    };
+    return body.keys;
+  }
+
+  async function signatureIsValid(
+    header,
+    signingInput,
+    signature,
+    forceRefresh = false,
+  ) {
+    const keys = await fetchJwks(forceRefresh);
+    const jwk = matchingKey(keys, header);
+    if (!jwk) return false;
+    try {
+      const key = createPublicKey({ key: jwk, format: 'jwk' });
+      if ((key.asymmetricKeyDetails?.modulusLength || 0) < 2048) return false;
+      return verifySignature(
+        'RSA-SHA256',
+        Buffer.from(signingInput),
+        key,
+        signature,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  return {
+    async verify(accessToken) {
+      if (typeof accessToken !== 'string' ||
+          Buffer.byteLength(accessToken) > MAX_ID_TOKEN_BYTES) {
+        throw invalidAccessToken();
+      }
+      const segments = accessToken.split('.');
+      if (segments.length !== 3) throw invalidAccessToken();
+      const [encodedHeader, encodedClaims, encodedSignature] = segments;
+      const header = decodeJsonSegment(
+        encodedHeader,
+        4096,
+        invalidAccessToken,
+      );
+      const claims = decodeJsonSegment(
+        encodedClaims,
+        MAX_ID_TOKEN_BYTES,
+        invalidAccessToken,
+      );
+      const signature = decodeSegment(
+        encodedSignature,
+        16 * 1024,
+        invalidAccessToken,
+      );
+      invariant(
+        header.alg === 'RS256' &&
+          typeof header.kid === 'string' &&
+          header.kid.length >= 1 &&
+          header.kid.length <= 256 &&
+          (header.typ === undefined || header.typ === 'JWT'),
+        401,
+        'invalid_access_identity',
+        'Cloudflare Access identity is invalid',
+      );
+      const signingInput = `${encodedHeader}.${encodedClaims}`;
+      let validSignature = await signatureIsValid(
+        header,
+        signingInput,
+        signature,
+      );
+      if (!validSignature) {
+        validSignature = await signatureIsValid(
+          header,
+          signingInput,
+          signature,
+          true,
+        );
+      }
+      if (!validSignature) throw invalidAccessToken();
+
+      const now = config.now();
+      const skewMs = config.cloudflareAccess.clockSkewMs ?? 60_000;
+      invariant(
+        claims.iss === config.cloudflareAccess.issuer,
+        401,
+        'access_issuer_mismatch',
+        'Cloudflare Access identity issuer did not match',
+      );
+      invariant(
+        audienceIncludes(claims.aud, config.cloudflareAccess.audience),
+        401,
+        'access_audience_mismatch',
+        'Cloudflare Access identity audience did not match',
+      );
+      invariant(
+        Number.isFinite(claims.exp) && claims.exp * 1000 > now - skewMs,
+        401,
+        'access_identity_expired',
+        'Cloudflare Access identity expired',
+      );
+      invariant(
+        Number.isFinite(claims.iat) &&
+          claims.iat > 0 &&
+          claims.iat * 1000 <= now + skewMs &&
+          claims.exp > claims.iat,
+        401,
+        'invalid_access_identity',
+        'Cloudflare Access identity is invalid',
+      );
+      if (claims.nbf !== undefined) {
+        invariant(
+          Number.isFinite(claims.nbf) && claims.nbf * 1000 <= now + skewMs,
+          401,
+          'invalid_access_identity',
+          'Cloudflare Access identity is not active',
+        );
+      }
+
+      const subject = typeof claims.sub === 'string' ? claims.sub : '';
+      const email = typeof claims.email === 'string'
+        ? claims.email.trim().toLowerCase()
+        : '';
+      invariant(
+        subject.length >= 1 && subject.length <= 512,
+        401,
+        'invalid_access_identity',
+        'Cloudflare Access identity is invalid',
+      );
+      invariant(
+        email.length >= 3 &&
+          email.length <= 254 &&
+          /^[^@\s]+@[^@\s]+$/.test(email),
+        403,
+        'access_email_missing',
+        'Cloudflare Access must provide a valid email address',
+      );
+      invariant(
+        config.cloudflareAccess.allowedEmails.includes(email),
+        403,
+        'access_identity_not_allowed',
+        'This identity is not allowed to use Mellon',
+      );
+
+      return {
+        subject,
+        email,
+        name: typeof claims.name === 'string' ? claims.name : null,
       };
     },
   };

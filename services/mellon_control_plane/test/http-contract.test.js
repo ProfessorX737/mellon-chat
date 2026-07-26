@@ -171,6 +171,104 @@ test('OAuth endpoints remain RFC-shaped while synthetic identities still require
   assert.deepEqual(Object.keys(await invalid.json()).sort(), ['error', 'error_description']);
 });
 
+test('Cloudflare Access assertion becomes the app identity with server-owned roles', async (t) => {
+  const issuer = 'https://team.cloudflareaccess.com';
+  const audience = 'access-audience-tag';
+  const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const publicJwk = {
+    ...pair.publicKey.export({ format: 'jwk' }),
+    kid: 'access-key',
+    alg: 'RS256',
+    use: 'sig',
+  };
+  const harness = makeHarness(t, {
+    authMode: 'cloudflare-access',
+    cloudflareAccess: {
+      issuer,
+      audience,
+      jwksUri: `${issuer}/cdn-cgi/access/certs`,
+      allowedEmails: ['owner@example.test'],
+      adminEmails: ['owner@example.test'],
+      clockSkewMs: 60_000,
+    },
+    cloudflareAccessFetch: async () => new Response(
+      JSON.stringify({ keys: [publicJwk] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ),
+  });
+  const { baseUrl } = await listen(t, harness.controlPlane);
+  const verifier = 'c'.repeat(64);
+  const challenge = Buffer.from(digest(verifier), 'hex').toString('base64url');
+  const authorize = new URL(`${baseUrl}/oauth/authorize`);
+  authorize.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: 'mellon-v2-test',
+    redirect_uri: 'http://127.0.0.1/callback',
+    code_challenge_method: 'S256',
+    code_challenge: challenge,
+    state: 'access-state-0001',
+    account: 'admin',
+  });
+
+  const missing = await fetch(authorize, { redirect: 'manual' });
+  assert.equal(missing.status, 401);
+  assert.equal((await missing.json()).error, 'access_identity_missing');
+
+  const nowSeconds = Math.floor(harness.clock.value / 1000);
+  const header = Buffer.from(JSON.stringify({
+    alg: 'RS256',
+    typ: 'JWT',
+    kid: 'access-key',
+  })).toString('base64url');
+  const claims = Buffer.from(JSON.stringify({
+    iss: issuer,
+    sub: 'cloudflare-subject-001',
+    aud: audience,
+    exp: nowSeconds + 300,
+    iat: nowSeconds,
+    email: 'owner@example.test',
+    name: 'Access Owner',
+  })).toString('base64url');
+  const signingInput = `${header}.${claims}`;
+  const assertion = `${signingInput}.${sign(
+    'RSA-SHA256',
+    Buffer.from(signingInput),
+    pair.privateKey,
+  ).toString('base64url')}`;
+  const authorized = await fetch(authorize, {
+    redirect: 'manual',
+    headers: { 'cf-access-jwt-assertion': assertion },
+  });
+  assert.equal(authorized.status, 302);
+  const code = new URL(
+    authorized.headers.get('location'),
+  ).searchParams.get('code');
+  assert.ok(code);
+
+  const tokenResponse = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      code_verifier: verifier,
+      client_id: 'mellon-v2-test',
+      redirect_uri: 'http://127.0.0.1/callback',
+      device_name: 'Access browser',
+      device_kind: 'browser',
+    }),
+  });
+  assert.equal(tokenResponse.status, 200);
+  const tokens = await tokenResponse.json();
+  const me = await api(baseUrl, '/v1/me', { token: tokens.access_token });
+  assert.equal(me.response.status, 200);
+  assert.equal(me.value.data.user.displayName, 'Access Owner');
+  assert.deepEqual(
+    me.value.data.user.roles,
+    ['viewer', 'controller', 'approver', 'admin'],
+  );
+});
+
 test('external OIDC denial consumes state and redirects only to the bound app callback without reflected detail', async (t) => {
   const trustedCallback = 'https://app.example/oauth/callback';
   const otherRegisteredCallback = 'https://other.example/oauth/callback';
