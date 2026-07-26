@@ -13,13 +13,21 @@ verifier, signature, audience, expiry, and the provider's subject claim.
 
 The dependency-free control-plane MVP includes a synthetic authorization server
 only under `MELLON_V2_TEST_MODE=1`. Its users are fixtures, not a substitute for
-provider validation. The current non-test adapter pins HTTPS authorization,
-token, issuer, and user-info endpoints and preserves Mellon state plus S256
-PKCE, but it does not yet validate a signed ID token, JWKS rotation, audience,
-or nonce. It is therefore an integration scaffold and an explicit production
-cutover blocker, not an audited OIDC implementation. Non-test startup fails
-closed when its external settings are absent or non-HTTPS. No deployment may
-route real users to test mode or treat the scaffold as production identity.
+provider validation. The non-test adapter pins HTTPS authorization, token,
+issuer, user-info, and JWKS endpoints; preserves Mellon state plus S256 PKCE;
+and verifies RS256 ID-token signatures, key rotation, issuer, audience,
+authorized party, expiry, issued-at time, nonce, subject, and a verified email.
+New identities are admitted only when that signed email is in the exact
+`MELLON_V2_OIDC_ALLOWED_EMAILS` allowlist. Non-test startup fails closed when
+these external settings are absent, non-HTTPS, or malformed.
+
+This is the code-side OIDC boundary, not provider acceptance. A chosen hosted
+provider may offer Google, email OTP, passkeys, or another upstream method
+without changing Mellon's protocol, because those credentials remain at the
+provider. Real traffic remains blocked until the provider tenant, callback,
+account lifecycle, logout, recovery, role administration, and web/native flows
+pass the conformance work below. No deployment may route real users to test
+mode.
 
 ## Device enrollment
 
@@ -90,8 +98,9 @@ recommended production policy and is not claimed by the MVP.
 
 ## Required production verification
 
-Before cutover, run provider conformance tests for native and web redirect
-flows, key rotation, clock skew, nonce/state replay, refresh rotation and theft,
-logout, device revocation, disabled users, and role downgrade. Retain a
+Before cutover, run provider conformance tests for Google/email login as
+configured, native and web redirect flows, key rotation, clock skew,
+nonce/state replay, refresh rotation and theft, logout, device revocation,
+disabled users, allowlist removal, and role downgrade. Retain a
 privacy-safe audit record of actor, device, resource, decision, time, and action
 digest—never the bearer credential or private action payload.

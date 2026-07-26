@@ -27,8 +27,10 @@ and `/v1` routes proxy to the test control plane.
 
 `MELLON_SYNTHETIC_AUTH` only exposes the clearly labelled test identities; it
 still executes the authorization-code S256 PKCE exchange against the configured
-control plane. `MELLON_FAKE_API=true` is a separate, non-networked widget/demo
-fixture and must never be set in release evidence.
+control plane. Its primary action explicitly chooses the Controller fixture so
+it cannot send an account-less synthetic authorization request.
+`MELLON_FAKE_API=true` is a separate, non-networked widget/demo fixture and must
+never be set in release evidence.
 
 Web defaults to the current origin so an HTTPS deployment can proxy `/oauth`
 and `/v1` without placing tokens in URLs or browser storage. Native rotating

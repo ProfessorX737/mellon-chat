@@ -13,8 +13,10 @@ test('production startup fails closed without complete external OIDC and encrypt
     MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT: 'https://identity.example/authorize',
     MELLON_V2_OIDC_TOKEN_ENDPOINT: 'https://identity.example/token',
     MELLON_V2_OIDC_USERINFO_ENDPOINT: 'https://identity.example/userinfo',
+    MELLON_V2_OIDC_JWKS_URI: 'https://identity.example/.well-known/jwks.json',
     MELLON_V2_OIDC_CLIENT_ID: 'client',
     MELLON_V2_OIDC_CALLBACK_URI: 'https://control.example/oauth/callback',
+    MELLON_V2_OIDC_ALLOWED_EMAILS: 'allowed@example.test',
     MELLON_V2_ALLOWED_REDIRECT_URIS: 'https://app.example/oauth/callback',
     MELLON_V2_DB_PATH: '/tmp/mellon-v2-production-test.sqlite3',
     MELLON_V2_MEDIA_ROOT: '/tmp/mellon-v2-production-test-media',
@@ -26,8 +28,10 @@ test('production startup fails closed without complete external OIDC and encrypt
     MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT: 'https://identity.example/authorize',
     MELLON_V2_OIDC_TOKEN_ENDPOINT: 'https://identity.example/token',
     MELLON_V2_OIDC_USERINFO_ENDPOINT: 'https://identity.example/userinfo',
+    MELLON_V2_OIDC_JWKS_URI: 'https://identity.example/.well-known/jwks.json',
     MELLON_V2_OIDC_CLIENT_ID: 'client',
     MELLON_V2_OIDC_CALLBACK_URI: 'https://control.example/oauth/callback',
+    MELLON_V2_OIDC_ALLOWED_EMAILS: 'allowed@example.test',
     MELLON_V2_ALLOWED_REDIRECT_URIS: 'https://app.example/oauth/callback',
   }), /must use HTTPS/);
 
@@ -38,14 +42,21 @@ test('production startup fails closed without complete external OIDC and encrypt
     MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT: 'https://identity.example/authorize',
     MELLON_V2_OIDC_TOKEN_ENDPOINT: 'https://identity.example/token',
     MELLON_V2_OIDC_USERINFO_ENDPOINT: 'https://identity.example/userinfo',
+    MELLON_V2_OIDC_JWKS_URI: 'https://identity.example/.well-known/jwks.json',
     MELLON_V2_OIDC_CLIENT_ID: 'client',
     MELLON_V2_OIDC_CALLBACK_URI: 'https://control.example/oauth/callback',
+    MELLON_V2_OIDC_ALLOWED_EMAILS: 'allowed@example.test',
     MELLON_V2_ALLOWED_REDIRECT_URIS: 'https://app.example/oauth/callback',
     MELLON_V2_DB_PATH: '/tmp/mellon-v2-production-test.sqlite3',
     MELLON_V2_MEDIA_ROOT: '/tmp/mellon-v2-production-test-media',
   };
   assert.throws(() => loadConfig(production), /TOKEN_PEPPER is required/);
   assert.throws(() => loadConfig({ ...production, MELLON_V2_TOKEN_PEPPER: master }), /must not equal/);
+  assert.throws(() => loadConfig({
+    ...production,
+    MELLON_V2_TOKEN_PEPPER: Buffer.alloc(32, 4).toString('base64'),
+    MELLON_V2_OIDC_ALLOWED_EMAILS: '',
+  }), /missing external OIDC configuration:.*allowedEmails/);
   const configured = loadConfig({
     ...production,
     MELLON_V2_TOKEN_PEPPER: Buffer.alloc(32, 4).toString('base64'),

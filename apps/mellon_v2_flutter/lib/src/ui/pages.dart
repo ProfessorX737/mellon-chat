@@ -274,9 +274,17 @@ class _SignInPageState extends State<SignInPage> {
                                 key: const ValueKey('oidc-sign-in'),
                                 onPressed: controller.loading
                                     ? null
-                                    : _beginSignIn,
+                                    : () => _beginSignIn(
+                                        controller.syntheticAuthEnabled
+                                            ? 'controller'
+                                            : null,
+                                      ),
                                 icon: const Icon(Icons.lock_open_outlined),
-                                label: const Text('Continue securely'),
+                                label: Text(
+                                  controller.syntheticAuthEnabled
+                                      ? 'Continue as Controller'
+                                      : 'Continue securely',
+                                ),
                               ),
                             )
                           else ...[

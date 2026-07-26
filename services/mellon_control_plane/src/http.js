@@ -3,6 +3,7 @@ import { URL } from 'node:url';
 import { digest } from './crypto.js';
 import { HttpError, invariant } from './errors.js';
 import { validateOAuthClient } from './config.js';
+import { createOidcVerifier } from './oidc.js';
 import { object, parseRange, requiredString } from './validation.js';
 import {
   PROTOCOL_VERSION,
@@ -250,8 +251,9 @@ function routeMatch(pathname, pattern) {
   return match ? match.slice(1).map(decodeURIComponent) : null;
 }
 
-async function completeExternalOidc(controlPlane, url) {
+async function completeExternalOidc(controlPlane, oidcVerifier, url) {
   const config = controlPlane.config;
+  const oidcFetch = config.oidcFetch || globalThis.fetch;
   const statePayload = controlPlane.consumeExternalState(url.searchParams.get('state'));
   if (url.searchParams.has('error')) {
     const destination = new URL(statePayload.redirectUri);
@@ -271,25 +273,30 @@ async function completeExternalOidc(controlPlane, url) {
   if (config.oidc.clientSecret) {
     headers.authorization = `Basic ${Buffer.from(`${config.oidc.clientId}:${config.oidc.clientSecret}`).toString('base64')}`;
   }
-  const tokenResponse = await fetch(config.oidc.tokenEndpoint, {
+  const tokenResponse = await oidcFetch(config.oidc.tokenEndpoint, {
     method: 'POST', headers, body: form, signal: AbortSignal.timeout(config.requestTimeoutMs),
   });
   invariant(tokenResponse.ok, 502, 'oidc_token_exchange_failed', 'External identity token exchange failed');
   const tokens = await tokenResponse.json();
   invariant(typeof tokens.access_token === 'string' && tokens.access_token.length >= 16,
     502, 'oidc_invalid_response', 'External identity provider returned no access token');
-  const userResponse = await fetch(config.oidc.userinfoEndpoint, {
+  invariant(typeof tokens.id_token === 'string',
+    502, 'oidc_invalid_response', 'External identity provider returned no ID token');
+  const identity = await oidcVerifier.verify(tokens.id_token, statePayload.nonce);
+  const userResponse = await oidcFetch(config.oidc.userinfoEndpoint, {
     headers: { authorization: `Bearer ${tokens.access_token}` },
     signal: AbortSignal.timeout(config.requestTimeoutMs),
   });
   invariant(userResponse.ok, 502, 'oidc_userinfo_failed', 'External identity user lookup failed');
   const profile = await userResponse.json();
   const subject = requiredString(profile.sub, 'sub', { max: 512 });
+  invariant(subject === identity.subject, 502, 'oidc_subject_mismatch', 'External identity subject did not match');
   if (profile.iss !== undefined) invariant(profile.iss === config.oidc.issuer, 502, 'oidc_issuer_mismatch', 'External identity issuer did not match');
   const userId = controlPlane.upsertExternalUser({
     issuer: config.oidc.issuer,
-    subject,
-    displayName: profile.name || profile.preferred_username || 'Mellon user',
+    subject: identity.subject,
+    displayName: profile.name || profile.preferred_username ||
+      identity.name || identity.preferredUsername || 'Mellon user',
   });
   const downstreamCode = controlPlane.issueAuthorizationCode({
     userId,
@@ -305,6 +312,7 @@ async function completeExternalOidc(controlPlane, url) {
 
 export function createHttpServer(controlPlane) {
   const config = controlPlane.config;
+  const oidcVerifier = config.testMode ? null : createOidcVerifier(config);
   const server = createNodeServer(async (request, response) => {
     const started = Date.now();
     const requestIdHeader = request.headers['x-request-id'];
@@ -391,8 +399,9 @@ export function createHttpServer(controlPlane) {
         destination.searchParams.set('response_type', 'code');
         destination.searchParams.set('client_id', config.oidc.clientId);
         destination.searchParams.set('redirect_uri', config.oidc.callbackUri);
-        destination.searchParams.set('scope', 'openid profile');
+        destination.searchParams.set('scope', 'openid profile email');
         destination.searchParams.set('state', external.state);
+        destination.searchParams.set('nonce', external.nonce);
         destination.searchParams.set('code_challenge', external.externalChallenge);
         destination.searchParams.set('code_challenge_method', 'S256');
         status = 302;
@@ -401,7 +410,7 @@ export function createHttpServer(controlPlane) {
       }
 
       if (method === 'GET' && pathname === '/oauth/callback' && !config.testMode) {
-        const destination = await completeExternalOidc(controlPlane, url);
+        const destination = await completeExternalOidc(controlPlane, oidcVerifier, url);
         status = 302;
         category = 'oauth.external_completed';
         return redirect(response, destination);

@@ -19,8 +19,15 @@ report run IDs. Never invoke the legacy `deploy/redeploy-web.sh` for a v2 test.
 
 Secrets are injected by the service manager or an approved secret store. Do not
 commit `.env` files. At minimum, production needs a 32-byte master key, a
-separate token pepper, external OIDC endpoints/client/redirect allowlist, TLS
-edge configuration, durable database/media paths, and host identity material.
+separate token pepper, external OIDC issuer/authorization/token/user-info/JWKS
+URLs, client credentials, callback and application redirect allowlists, an
+exact verified-email allowlist, TLS edge configuration, durable database/media
+paths, and host identity material. The corresponding identity variables are
+`MELLON_V2_OIDC_ISSUER`, `MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT`,
+`MELLON_V2_OIDC_TOKEN_ENDPOINT`, `MELLON_V2_OIDC_USERINFO_ENDPOINT`,
+`MELLON_V2_OIDC_JWKS_URI`, `MELLON_V2_OIDC_CLIENT_ID`, optional
+`MELLON_V2_OIDC_CLIENT_SECRET`, `MELLON_V2_OIDC_CALLBACK_URI`, and
+`MELLON_V2_OIDC_ALLOWED_EMAILS`.
 
 `MELLON_V2_TEST_MODE=1` is permitted only on loopback with synthetic data. The
 service must fail to start when production OIDC configuration, encryption keys,

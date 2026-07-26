@@ -30,8 +30,9 @@ production security control.
    requires a content-blind relay, adopt and independently review a maintained
    interoperable device-to-host encryption protocol; do not design ad hoc
    cryptography.
-2. External production OIDC validation and browser cookie/CSRF integration are
-   not accepted until tested against the chosen provider.
+2. The control plane now verifies signed nonce-bound OIDC identities and exact
+   verified-email admission, but external identity and browser cookie/CSRF
+   integration are not accepted until tested against the chosen provider.
 3. Host bearer enrollment is an MVP mechanism, not the required
    certificate-/OS-bound production identity.
 4. Environment-held envelope keys are not a KMS rotation and recovery system.

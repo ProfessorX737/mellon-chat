@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeHarness, api, listen, login, provision } from './helpers.js';
 import { sha256Bytes } from '../src/validation.js';
@@ -30,6 +31,13 @@ function assertDefinition(schema, name, value) {
     if (property.pattern) assert.match(value[key], new RegExp(property.pattern), `${name}.${key} matches pattern`);
     if (property.$ref?.endsWith('/timestamp')) assert.ok(Number.isFinite(Date.parse(value[key])), `${name}.${key} is ISO-8601`);
   }
+}
+
+function signedProviderIdToken(privateKey, kid, claims) {
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const input = `${header}.${payload}`;
+  return `${input}.${sign('RSA-SHA256', Buffer.from(input), privateKey).toString('base64url')}`;
 }
 
 async function readBoundedPages(baseUrl, path, token, maximum) {
@@ -175,8 +183,11 @@ test('external OIDC denial consumes state and redirects only to the bound app ca
       authorizationEndpoint: 'https://identity.example/authorize',
       tokenEndpoint: 'https://identity.example/token',
       userinfoEndpoint: 'https://identity.example/userinfo',
+      jwksUri: 'https://identity.example/.well-known/jwks.json',
       clientId: 'external-client',
       callbackUri: 'https://control.example/oauth/callback',
+      allowedEmails: ['allowed@example.test'],
+      clockSkewMs: 60_000,
     },
   });
   const { baseUrl } = await listen(t, harness.controlPlane);
@@ -225,6 +236,130 @@ test('external OIDC denial consumes state and redirects only to the bound app ca
     error: 'invalid_oauth_state',
     error_description: 'OIDC state is invalid, expired, or used',
   });
+});
+
+test('external OIDC verifies a signed nonce-bound allowlisted identity before issuing an app code', async (t) => {
+  const trustedCallback = 'https://app.example/oauth/callback';
+  const issuer = 'https://identity.example';
+  const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const kid = 'provider-key-001';
+  const publicJwk = {
+    ...pair.publicKey.export({ format: 'jwk' }),
+    kid,
+    alg: 'RS256',
+    use: 'sig',
+  };
+  let providerNonce;
+  const oidcFetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url === `${issuer}/token`) {
+      assert.equal(init.method, 'POST');
+      assert.ok(String(init.body).includes('code_verifier='));
+      const nowSeconds = Math.floor(1_800_000_000_000 / 1000);
+      return new Response(JSON.stringify({
+        access_token: 'provider-access-token-001',
+        token_type: 'Bearer',
+        id_token: signedProviderIdToken(pair.privateKey, kid, {
+          iss: issuer,
+          sub: 'external-subject-001',
+          aud: 'external-client',
+          exp: nowSeconds + 300,
+          iat: nowSeconds,
+          nonce: providerNonce,
+          email: 'allowed@example.test',
+          email_verified: true,
+          name: 'Allowed User',
+        }),
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url === `${issuer}/userinfo`) {
+      assert.equal(init.headers.authorization, 'Bearer provider-access-token-001');
+      return new Response(JSON.stringify({
+        iss: issuer,
+        sub: 'external-subject-001',
+        name: 'Allowed User',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url === `${issuer}/.well-known/jwks.json`) {
+      return new Response(JSON.stringify({ keys: [publicJwk] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error('Unexpected identity-provider URL');
+  };
+  const harness = makeHarness(t, {
+    testMode: false,
+    allowedRedirectUris: [trustedCallback],
+    oauthClientIds: ['mellon-v2'],
+    oidcFetch,
+    oidc: {
+      issuer,
+      authorizationEndpoint: `${issuer}/authorize`,
+      tokenEndpoint: `${issuer}/token`,
+      userinfoEndpoint: `${issuer}/userinfo`,
+      jwksUri: `${issuer}/.well-known/jwks.json`,
+      clientId: 'external-client',
+      callbackUri: 'https://control.example/oauth/callback',
+      allowedEmails: ['allowed@example.test'],
+      clockSkewMs: 60_000,
+    },
+  });
+  const { baseUrl } = await listen(t, harness.controlPlane);
+  const verifier = 's'.repeat(64);
+  const challenge = Buffer.from(digest(verifier), 'hex').toString('base64url');
+  const authorize = new URL(`${baseUrl}/oauth/authorize`);
+  authorize.search = new URLSearchParams({
+    response_type: 'code',
+    client_id: 'mellon-v2',
+    redirect_uri: trustedCallback,
+    code_challenge_method: 'S256',
+    code_challenge: challenge,
+    state: 'app-state-signed-identity',
+  });
+
+  const providerRedirect = await fetch(authorize, { redirect: 'manual' });
+  assert.equal(providerRedirect.status, 302);
+  const providerDestination = new URL(providerRedirect.headers.get('location'));
+  providerNonce = providerDestination.searchParams.get('nonce');
+  assert.ok(providerNonce);
+  assert.equal(providerDestination.searchParams.get('scope'), 'openid profile email');
+
+  const callback = new URL(`${baseUrl}/oauth/callback`);
+  callback.search = new URLSearchParams({
+    code: 'provider-authorization-code',
+    state: providerDestination.searchParams.get('state'),
+  });
+  const completed = await fetch(callback, { redirect: 'manual' });
+  assert.equal(completed.status, 302);
+  const appDestination = new URL(completed.headers.get('location'));
+  assert.equal(appDestination.origin + appDestination.pathname, trustedCallback);
+  assert.equal(appDestination.searchParams.get('state'), 'app-state-signed-identity');
+  const appCode = appDestination.searchParams.get('code');
+  assert.ok(appCode);
+
+  const token = await fetch(`${baseUrl}/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: appCode,
+      code_verifier: verifier,
+      client_id: 'mellon-v2',
+      redirect_uri: trustedCallback,
+      device_name: 'OIDC browser',
+      device_kind: 'browser',
+    }),
+  });
+  const tokens = await token.json();
+  assert.equal(token.status, 200);
+  assert.match(tokens.access_token, /^mat_/);
+  const user = harness.controlPlane.db.prepare(
+    'SELECT issuer, subject, roles_json FROM users WHERE issuer = ? AND subject = ?',
+  ).get(issuer, 'external-subject-001');
+  assert.equal(user.issuer, issuer);
+  assert.equal(user.subject, 'external-subject-001');
+  assert.deepEqual(JSON.parse(user.roles_json), ['viewer', 'controller']);
 });
 
 test('canonical host event envelopes enforce monotonic order and produce schema-shaped replay events', async (t) => {

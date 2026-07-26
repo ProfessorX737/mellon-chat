@@ -38,21 +38,35 @@ export function loadConfig(env = process.env, overrides = {}) {
     authorizationEndpoint: env.MELLON_V2_OIDC_AUTHORIZATION_ENDPOINT,
     tokenEndpoint: env.MELLON_V2_OIDC_TOKEN_ENDPOINT,
     userinfoEndpoint: env.MELLON_V2_OIDC_USERINFO_ENDPOINT,
+    jwksUri: env.MELLON_V2_OIDC_JWKS_URI,
     clientId: env.MELLON_V2_OIDC_CLIENT_ID,
     clientSecret: env.MELLON_V2_OIDC_CLIENT_SECRET,
     callbackUri: env.MELLON_V2_OIDC_CALLBACK_URI,
+    allowedEmails: list(env.MELLON_V2_OIDC_ALLOWED_EMAILS)
+      .map((email) => email.toLowerCase()),
+    clockSkewMs: integer(env.MELLON_V2_OIDC_CLOCK_SKEW_SECONDS, 60, 0, 300) * 1000,
   };
   if (!testMode) {
     const missing = Object.entries(oidc)
-      .filter(([key, value]) => key !== 'clientSecret' && !value)
+      .filter(([key, value]) =>
+        key !== 'clientSecret' && key !== 'clockSkewMs' &&
+        (!value || (Array.isArray(value) && value.length === 0)))
       .map(([key]) => key);
     if (missing.length) {
       throw new Error(`Production authentication is disabled: missing external OIDC configuration: ${missing.join(', ')}`);
     }
-    for (const name of ['issuer', 'authorizationEndpoint', 'tokenEndpoint', 'userinfoEndpoint', 'callbackUri']) {
+    for (const name of [
+      'issuer', 'authorizationEndpoint', 'tokenEndpoint', 'userinfoEndpoint',
+      'jwksUri', 'callbackUri',
+    ]) {
       let parsed;
       try { parsed = new URL(oidc[name]); } catch { throw new Error(`External OIDC ${name} must be an absolute URL`); }
       if (parsed.protocol !== 'https:') throw new Error(`External OIDC ${name} must use HTTPS`);
+    }
+    if (new Set(oidc.allowedEmails).size !== oidc.allowedEmails.length ||
+        oidc.allowedEmails.some((email) =>
+          email.length < 3 || email.length > 254 || !/^[^@\s]+@[^@\s]+$/.test(email))) {
+      throw new Error('MELLON_V2_OIDC_ALLOWED_EMAILS must contain unique valid email addresses');
     }
     if (!env.MELLON_V2_DB_PATH || env.MELLON_V2_DB_PATH === ':memory:') {
       throw new Error('MELLON_V2_DB_PATH must select persistent storage in production');

@@ -279,14 +279,15 @@ export class ControlPlane {
     invariant(!this.config.testMode, 404, 'not_found', 'External identity redirect is unavailable in test mode');
     const state = this.id('ost', 32);
     const verifier = this.id('pkc', 48).replace(/^pkc_/, '');
+    const nonce = this.id('non', 32);
     const externalChallenge = Buffer.from(digest(verifier), 'hex').toString('base64url');
     const stateHash = tokenDigest(state, this.config.tokenPepper);
     const now = this.now();
-    const payload = { clientId, redirectUri, codeChallenge, appState, verifier };
+    const payload = { clientId, redirectUri, codeChallenge, appState, verifier, nonce };
     this.db.prepare(`
       INSERT INTO oauth_states(state_hash, payload_enc, expires_at, created_at) VALUES (?, ?, ?, ?)
     `).run(stateHash, this.crypto.encryptJson(payload, `oauth-state:${stateHash}`), now + this.config.authCodeTtlMs, now);
-    return { state, externalChallenge };
+    return { state, externalChallenge, nonce };
   }
 
   consumeExternalState(state) {
