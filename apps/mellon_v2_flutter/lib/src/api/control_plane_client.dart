@@ -513,9 +513,9 @@ class ControlPlaneClient {
     EnrolledDevice.fromJson,
   );
 
-  Future<String?> currentDeviceId() async {
+  Future<CurrentSession> currentSession() async {
     final data = await _request('GET', '/v1/me');
-    return (data['deviceId'] ?? data['device_id']) as String?;
+    return CurrentSession.fromJson(data);
   }
 
   Future<void> registerPushToken({

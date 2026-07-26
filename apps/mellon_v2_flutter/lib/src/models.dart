@@ -61,6 +61,50 @@ enum PresenceState {
 
 enum SyncStatus { connected, reconnecting, offline, revoked }
 
+class CurrentUser {
+  const CurrentUser({required this.displayName, required this.roles});
+
+  final String displayName;
+  final List<String> roles;
+
+  String get initial {
+    final trimmed = displayName.trim();
+    return trimmed.isEmpty ? 'M' : trimmed.substring(0, 1).toUpperCase();
+  }
+
+  String get roleLabel => switch (_preferredRole(roles)) {
+    'admin' => 'Admin',
+    'approver' => 'Approver',
+    'controller' => 'Controller',
+    _ => 'Viewer',
+  };
+
+  factory CurrentUser.fromJson(Map<String, Object?> json) => CurrentUser(
+    displayName: (json['displayName'] ?? json['display_name'] ?? 'Mellon user')
+        .toString(),
+    roles: (json['roles'] as List<Object?>? ?? const [])
+        .map((role) => role.toString())
+        .toList(growable: false),
+  );
+}
+
+class CurrentSession {
+  const CurrentSession({required this.user, required this.deviceId});
+
+  final CurrentUser user;
+  final String? deviceId;
+
+  factory CurrentSession.fromJson(Map<String, Object?> json) {
+    final user = json['user'];
+    return CurrentSession(
+      user: CurrentUser.fromJson(
+        user is Map<String, Object?> ? user : const {},
+      ),
+      deviceId: (json['deviceId'] ?? json['device_id']) as String?,
+    );
+  }
+}
+
 class Project {
   const Project({
     required this.id,

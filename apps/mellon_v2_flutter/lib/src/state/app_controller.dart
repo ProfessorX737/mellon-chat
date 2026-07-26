@@ -66,6 +66,7 @@ class AppController extends ChangeNotifier {
   List<Project> projects = const [];
   List<MellonHost> hosts = const [];
   List<EnrolledDevice> devices = const [];
+  CurrentUser? currentUser;
   final Map<String, List<Conversation>> conversationsByProject = {};
   final Map<String, List<RegisteredWorkspace>> workspacesByHost = {};
   final Map<String, List<TimelineItem>> itemsByConversation = {};
@@ -182,12 +183,14 @@ class AppController extends ChangeNotifier {
       client.projects(),
       client.hosts(),
       client.devices(),
-      client.currentDeviceId(),
+      client.currentSession(),
     ]);
     projects = results[0] as List<Project>;
     hosts = results[1] as List<MellonHost>;
     devices = results[2] as List<EnrolledDevice>;
-    final currentDeviceId = results[3] as String?;
+    final currentSession = results[3] as CurrentSession;
+    currentUser = currentSession.user;
+    final currentDeviceId = currentSession.deviceId;
     devices = devices
         .map((device) => device.copyWith(current: device.id == currentDeviceId))
         .toList();
@@ -524,6 +527,7 @@ class AppController extends ChangeNotifier {
     projects = const [];
     hosts = const [];
     devices = const [];
+    currentUser = null;
     conversationsByProject.clear();
     workspacesByHost.clear();
     itemsByConversation.clear();

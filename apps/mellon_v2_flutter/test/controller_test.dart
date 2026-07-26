@@ -45,6 +45,8 @@ void main() {
     );
     expect(tokenRequest.body?['device_name'], 'Controller test browser');
     expect(tokenRequest.body?['device_kind'], 'browser');
+    expect(controller.currentUser?.displayName, 'Test controller');
+    expect(controller.currentUser?.roleLabel, 'Approver');
   });
 
   test(
@@ -750,6 +752,7 @@ void _expectAccountDataPurged(AppController controller) {
   expect(controller.projects, isEmpty);
   expect(controller.hosts, isEmpty);
   expect(controller.devices, isEmpty);
+  expect(controller.currentUser, isNull);
   expect(controller.conversationsByProject, isEmpty);
   expect(controller.workspacesByHost, isEmpty);
   expect(controller.itemsByConversation, isEmpty);

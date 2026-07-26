@@ -641,21 +641,24 @@ class ProjectSidebar extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     backgroundColor: MellonColors.forest,
                     foregroundColor: Colors.white,
-                    child: Text('A'),
+                    child: Text(controller.currentUser?.initial ?? 'M'),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Anita',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          controller.currentUser?.displayName ?? 'Mellon user',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        Text('Approver', style: TextStyle(fontSize: 12)),
+                        Text(
+                          controller.currentUser?.roleLabel ?? 'Viewer',
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                   ),
