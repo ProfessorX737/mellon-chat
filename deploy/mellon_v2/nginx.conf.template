@@ -3,6 +3,11 @@ map $uri $mellon_cache_control {
     ~^/(oauth|v1)(/|$) "no-store";
     /healthz "no-store";
     /index.html "no-store";
+    /flutter.js "no-store";
+    /flutter_bootstrap.js "no-store";
+    /flutter_service_worker.js "no-store";
+    /main.dart.js "no-store";
+    /manifest.json "no-store";
     /mellon-v2-build.json "no-store";
 }
 

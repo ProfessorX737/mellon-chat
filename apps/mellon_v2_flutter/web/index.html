@@ -33,14 +33,38 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <script>
+    // Early v2 test builds registered Flutter's generated service worker. It can
+    // keep an authenticated browser on an obsolete bundle after a deployment,
+    // including obsolete authentication controls. Retire it before booting the
+    // app; this test surface intentionally loads its entry assets from network.
+    (async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          if (registrations.length > 0) {
+            await Promise.all(registrations.map((registration) => registration.unregister()));
+            if ('caches' in window) {
+              const cacheNames = await caches.keys();
+              await Promise.all(
+                cacheNames
+                  .filter((name) => name.startsWith('flutter-'))
+                  .map((name) => caches.delete(name)),
+              );
+            }
+            window.location.reload();
+            return;
+          }
+        }
+      } catch {
+        // A browser-level storage failure must not prevent the secure app from
+        // starting; the versioned network bootstrap still bypasses old entries.
+      }
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
-  <script src="flutter_bootstrap.js" async></script>
+      const bootstrap = document.createElement('script');
+      bootstrap.src = 'flutter_bootstrap.js?release=service-worker-free-1';
+      document.body.appendChild(bootstrap);
+    })();
+  </script>
 </body>
 </html>
