@@ -24,7 +24,23 @@
       "hide v2 reasoning summary",
       "v2 page transition"
     ],
-    "paths": [],
+    "paths": [
+      "apps/mellon_v2_flutter/integration_test/**",
+      "apps/mellon_v2_flutter/lib/**",
+      "apps/mellon_v2_flutter/test/**",
+      "apps/mellon_v2_flutter/web/**",
+      "apps/mellon_v2_flutter/analysis_options.yaml",
+      "apps/mellon_v2_flutter/pubspec.yaml",
+      "crates/mellon_host_agent/**",
+      "crates/mellon_protocol/**",
+      "deploy/mellon_v2/**",
+      "docs/mellon_v2/**",
+      "packages/mellon_protocol/schema/**",
+      "packages/mellon_protocol/README.md",
+      "packages/mellon_protocol_dart/**",
+      "scripts/mellon_v2/**",
+      "services/mellon_control_plane/**"
+    ],
     "symbols": [
       "Codex app-server",
       "MELLON_V2_CLOUDFLARE_ACCESS_AUD"
@@ -41,9 +57,20 @@
     ]
   },
   "evidence": {
-    "code": [],
-    "tests": [],
-    "docs": []
+    "code": [
+      "apps/mellon_v2_flutter/lib/**",
+      "crates/mellon_host_agent/src/**",
+      "services/mellon_control_plane/src/**"
+    ],
+    "tests": [
+      "apps/mellon_v2_flutter/test/**",
+      "crates/mellon_host_agent/tests/**",
+      "services/mellon_control_plane/test/**"
+    ],
+    "docs": [
+      "docs/mellon_v2/ARCHITECTURE.md",
+      "docs/mellon_v2/THREAT_MODEL.md"
+    ]
   },
   "audience": "repository-default",
   "volatility": "durable"
