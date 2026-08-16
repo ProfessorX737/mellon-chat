@@ -1,0 +1,44 @@
+name: Agent context graph
+
+on:
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - "**/AGENTS.md"
+      - "CLAUDE.md"
+      - "**/CLAUDE.md"
+      - ".agents/skills/**/SKILL.md"
+      - ".claude/skills/**/SKILL.md"
+      - ".github/instructions/**"
+      - ".github/workflows/agent_context.yaml"
+      - "docs/agent/**"
+      - "scripts/agent_context*.mjs"
+  push:
+    branches:
+      - main
+    paths:
+      - "AGENTS.md"
+      - "**/AGENTS.md"
+      - "CLAUDE.md"
+      - "**/CLAUDE.md"
+      - ".agents/skills/**/SKILL.md"
+      - ".claude/skills/**/SKILL.md"
+      - ".github/instructions/**"
+      - ".github/workflows/agent_context.yaml"
+      - "docs/agent/**"
+      - "scripts/agent_context*.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/agent_context.mjs check
+      - run: node scripts/agent_context_test.mjs

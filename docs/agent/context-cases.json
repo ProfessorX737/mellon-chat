@@ -1,0 +1,271 @@
+[
+  {
+    "name": "model switch follows transitive verification skill",
+    "query": "The model picker shows the wrong model in this project chat",
+    "paths": [],
+    "must_include": [
+      "ai.model-switching",
+      "architecture.agent-projects",
+      "verification.web-e2e",
+      "skill:flutter-web-e2e-report"
+    ],
+    "must_include_direct": [
+      "ai.model-switching"
+    ],
+    "must_not_include": [
+      "release.android-play",
+      "release.ios-testflight"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 3
+  },
+  {
+    "name": "independent model and browser concerns",
+    "queries": [
+      "The model picker shows the wrong model",
+      "Prove the web fix"
+    ],
+    "paths": [],
+    "must_include": [
+      "ai.model-switching",
+      "architecture.agent-projects",
+      "verification.web-e2e",
+      "skill:flutter-web-e2e-report"
+    ],
+    "must_include_direct": [
+      "ai.model-switching",
+      "verification.web-e2e"
+    ],
+    "must_not_include": [
+      "release.android-play",
+      "release.macos-app-store"
+    ],
+    "max_direct": 2,
+    "max_hard_closure": 2
+  },
+  {
+    "name": "exact node source outranks graph ownership",
+    "query": "Inspect context graph source ownership",
+    "paths": [
+      "docs/agent/nodes/observability/debug-logs.md"
+    ],
+    "must_include": [
+      "observability.debug-logs",
+      "policy.context-graph",
+      "skill:context-maintenance"
+    ],
+    "must_include_direct": [
+      "observability.debug-logs",
+      "policy.context-graph"
+    ],
+    "must_not_include": [
+      "release.android-play"
+    ],
+    "max_direct": 2,
+    "max_hard_closure": 1
+  },
+  {
+    "name": "pagination path avoids Android release",
+    "query": "Load more encrypted visible history without freezing",
+    "paths": [
+      "lib/utils/matrix_sdk_extensions/filtered_timeline_extension.dart"
+    ],
+    "must_include": [
+      "performance.timeline-pagination",
+      "verification.mobile-e2e"
+    ],
+    "must_include_direct": [
+      "performance.timeline-pagination"
+    ],
+    "must_not_include": [
+      "ai.model-switching",
+      "release.android-play"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 1
+  },
+  {
+    "name": "real web deployment",
+    "query": "Deploy the real Mellon Chat web UI and verify its exact served build",
+    "paths": [
+      "deploy/redeploy-web.sh"
+    ],
+    "must_include": [
+      "release.web-deployment",
+      "build.flutter-toolchain",
+      "verification.web-e2e",
+      "skill:mellon-release",
+      "skill:flutter-web-e2e-report"
+    ],
+    "must_include_direct": [
+      "release.web-deployment"
+    ],
+    "must_not_include": [
+      "release.ios-testflight",
+      "release.macos-app-store"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 4
+  },
+  {
+    "name": "Android internal release",
+    "query": "Build an Android AAB and publish it to Play internal testing",
+    "paths": [
+      "android/app/build.gradle.kts"
+    ],
+    "must_include": [
+      "release.android-play",
+      "build.flutter-toolchain",
+      "skill:mellon-release"
+    ],
+    "must_include_direct": [
+      "release.android-play"
+    ],
+    "must_not_include": [
+      "performance.timeline-pagination",
+      "release.web-deployment"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 2
+  },
+  {
+    "name": "debug receiver is not web deployment",
+    "query": "Check why the browser debug log receiver rejects public reads",
+    "paths": [
+      "deploy/dev-log-server.mjs"
+    ],
+    "must_include": [
+      "observability.debug-logs"
+    ],
+    "must_include_direct": [
+      "observability.debug-logs"
+    ],
+    "must_not_include": [
+      "release.web-deployment",
+      "verification.mobile-e2e"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 0
+  },
+  {
+    "name": "repository memory maintenance",
+    "query": "Remember this verified repository rule and update the agent guidance",
+    "paths": [
+      "AGENTS.md"
+    ],
+    "must_include": [
+      "policy.context-graph",
+      "skill:context-maintenance"
+    ],
+    "must_include_direct": [
+      "policy.context-graph"
+    ],
+    "must_not_include": [
+      "architecture.agent-projects",
+      "release.web-deployment"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 1
+  },
+  {
+    "name": "main-only repository workflow",
+    "query": "Work directly on main and do not use a branch or worktree",
+    "paths": [],
+    "must_include": [
+      "policy.git-workflow"
+    ],
+    "must_include_direct": [
+      "policy.git-workflow"
+    ],
+    "must_not_include": [
+      "release.android-play",
+      "release.ios-testflight"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 0
+  },
+  {
+    "name": "weak architecture candidate",
+    "query": "Review isolation identity transport constraints",
+    "paths": [],
+    "must_include": [
+      "architecture.matrix-free-v2"
+    ],
+    "must_include_candidate": [
+      "architecture.matrix-free-v2"
+    ],
+    "must_not_include": [
+      "architecture.legacy-subchats",
+      "release.android-play"
+    ],
+    "max_direct": 0,
+    "max_hard_closure": 2
+  },
+  {
+    "name": "CASE model inheritance",
+    "query": "Upgrade CASE and verify every inherited model override safely",
+    "paths": [],
+    "must_include": [
+      "operations.case-agent-models"
+    ],
+    "must_include_direct": [
+      "operations.case-agent-models"
+    ],
+    "must_not_include": [
+      "ai.model-switching",
+      "release.android-play"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 0
+  },
+  {
+    "name": "secure Matrix-free guest access",
+    "query": "Let an exact Gmail guest securely use the real Codex agent on v2",
+    "paths": [],
+    "must_include": [
+      "architecture.matrix-free-v2",
+      "verification.web-e2e",
+      "skill:flutter-web-e2e-report"
+    ],
+    "must_include_direct": [
+      "architecture.matrix-free-v2"
+    ],
+    "must_not_include": [
+      "architecture.agent-projects",
+      "release.android-play"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 2
+  },
+  {
+    "name": "legacy Matrix SSO is not v2 Access",
+    "query": "Fix SSO login for the current Matrix app",
+    "paths": [
+      "lib/pages/sign_in/view_model/flows/sso_login.dart"
+    ],
+    "must_include": [
+      "verification.matrix-device-safety"
+    ],
+    "must_include_direct": [
+      "verification.matrix-device-safety"
+    ],
+    "must_not_include": [
+      "architecture.matrix-free-v2",
+      "development.flutter-conventions"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 0
+  },
+  {
+    "name": "broad generic wording stays bounded",
+    "query": "Change build verify release",
+    "paths": [],
+    "must_include": [],
+    "must_not_include": [
+      "architecture.legacy-subchats",
+      "operations.case-agent-models"
+    ],
+    "max_direct": 1,
+    "max_hard_closure": 4
+  }
+]

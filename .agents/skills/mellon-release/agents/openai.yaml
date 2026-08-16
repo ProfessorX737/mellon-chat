@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mellon Release"
+  short_description: "Build and release Mellon Chat safely"
+  default_prompt: "Use $mellon-release to build or release Mellon Chat for the requested platform."

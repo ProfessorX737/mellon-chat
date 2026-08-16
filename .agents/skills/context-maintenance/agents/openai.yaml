@@ -1,0 +1,4 @@
+interface:
+  display_name: "Context Maintenance"
+  short_description: "Maintain the repository context graph"
+  default_prompt: "Use $context-maintenance to update and validate repository agent context."

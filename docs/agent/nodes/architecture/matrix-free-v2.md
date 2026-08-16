@@ -1,0 +1,117 @@
+---
+{
+  "schema_version": 1,
+  "id": "architecture.matrix-free-v2",
+  "title": "Matrix-free Mellon v2 boundary",
+  "kind": "architecture-contract",
+  "summary": "Owns the isolation, identity, transport, and execution-host constraints for the Matrix-free Mellon v2 implementation.",
+  "match": {
+    "phrases": [
+      "build Matrix-free Mellon",
+      "Codex app server relay",
+      "future Mellon v2",
+      "Gmail guest v2",
+      "remove Matrix from Mellon",
+      "secure v2.mellon.chat",
+      "Cloudflare Access Mellon v2",
+      "pair the v2 Codex host",
+      "real AI instead of fixture response",
+      "v2 project folders and chats",
+      "v2 execution host project folder",
+      "v2 optimistic chat message",
+      "v2 composer model selector",
+      "v2 attachment icon alignment",
+      "hide v2 reasoning summary",
+      "v2 page transition"
+    ],
+    "paths": [],
+    "symbols": [
+      "Codex app-server",
+      "MELLON_V2_CLOUDFLARE_ACCESS_AUD"
+    ]
+  },
+  "edges": {
+    "requires": [
+      "verification.web-e2e"
+    ],
+    "related": [
+      "architecture.agent-projects",
+      "operations.case-agent-models",
+      "release.web-deployment"
+    ]
+  },
+  "evidence": {
+    "code": [],
+    "tests": [],
+    "docs": []
+  },
+  "audience": "repository-default",
+  "volatility": "durable"
+}
+---
+
+# Matrix-free Mellon v2 boundary
+
+## Applicability
+
+This contract applies to the isolated Matrix-free Mellon v2 implementation. It
+does not authorize incremental rewrites of the current Matrix application or
+reuse of its human-facing web target.
+
+## Invariants
+
+- Implement v2 as an isolated clean system with no Matrix dependencies or
+  Matrix-shaped domain types.
+- Leave the current application untouched until one fully verified cutover.
+- Reuse a version-pinned open-source Codex app-server plus generated schema for
+  the agent runtime.
+- Keep the app-server host-local over stdio or a Unix socket behind an
+  authenticated outbound Mellon host/relay.
+- Do not expose its public WebSocket transport as the mobile protocol or to the
+  internet.
+- Protect the served test app with Cloudflare Access and validate the signed,
+  audience-bound Access assertion again at the control plane. Exact-email
+  allowlists and roles are server-owned; clients cannot select a synthetic
+  identity or elevate themselves with query parameters.
+- Gmail-only guests use Cloudflare One-time PIN without needing a Cloudflare
+  account. Add each guest's exact address at both the Access edge and control
+  plane; do not allow an entire consumer email domain.
+- Execution hosts are account-bound through short-lived, single-use pairing
+  codes. Persist only the resulting owner-only host credential, and keep Codex
+  plus approved local paths on the host rather than in the browser.
+- Served v2 bundles must not compile synthetic authentication. Retire legacy
+  Flutter service workers and serve entry assets with `no-store`, because stale
+  authentication UI is a security failure rather than a cosmetic cache issue.
+- A v2 project is the folder and execution-context boundary. Each child chat is
+  independently addressable at `/projects/:projectId/chats/:threadId`, keeps
+  its own history, and can be created from its project in the sidebar.
+- Project creation presents one approved project-folder choice. Each approved
+  folder is owned by an execution host, so the client derives the host from the
+  selected folder instead of asking the user to choose the same boundary
+  twice; the control plane still validates and persists both opaque IDs.
+- Chat routes change without page-slide animation. Plain Enter submits the
+  composer, and a submitted user message appears optimistically before network
+  acknowledgement. Reconcile it with the authoritative user item without a
+  duplicate; retain and mark it when delivery fails.
+- Model selection belongs in the composer toolbar rather than the conversation
+  header. Attachment, model, interrupt, and send controls share a vertically
+  centered toolbar so their icons do not sit against the bottom edge.
+- Internal reasoning timeline items remain available to state reconciliation
+  but are not rendered as user-facing messages or expandable summaries.
+- Proprietary OpenAI clients and the secure relay are not reusable source.
+
+## Safe change path
+
+Keep v2 in its isolated app, control-plane, host-agent, deployment, state, port,
+container, tunnel, and hostname boundary. Pin upstream Codex and schemas,
+threat-model the relay, preserve rollback credentials/configuration outside the
+served app, and leave `chat.mellon.chat` unchanged until a deliberate cutover.
+
+## Verification
+
+Prove the domain and dependency graph are Matrix-free, anonymous app requests
+stop at Access, the control plane rejects missing/forged assertions, synthetic
+sessions are revoked, host ownership is account-bound, and a pinned real Codex
+response survives a host restart. Match the exact served build, browser state,
+sanitized host logs, and privacy-safe evidence report, while independently
+confirming the current app is unchanged.
