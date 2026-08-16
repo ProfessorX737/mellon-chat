@@ -1,0 +1,1033 @@
+{
+  "schema_version": 1,
+  "warning": "GENERATED FILE: DO NOT EDIT. Run node scripts/agent_context.mjs index.",
+  "generated_by": "node scripts/agent_context.mjs index",
+  "hard_edge_types": [
+    "requires",
+    "governed_by",
+    "derived_from"
+  ],
+  "audience_policy": {
+    "source": "docs/agent/audience-policy.json",
+    "default_audience": "repository-default",
+    "allowed_node_audiences": [
+      "repository-default"
+    ],
+    "generated_artifact_audience": "repository-default",
+    "skill_audience": "repository-default"
+  },
+  "nodes": [
+    {
+      "id": "ai.model-switching",
+      "title": "Conversation-scoped model switching",
+      "kind": "surface-contract",
+      "summary": "Owns model catalogue/current-model state, acknowledgement-gated switching, and per-conversation cache boundaries.",
+      "source": "docs/agent/nodes/ai/model-switching.md",
+      "match": {
+        "phrases": [
+          "model picker shows the wrong model",
+          "model pill did not update",
+          "set the agent model",
+          "switch models in a subchat"
+        ],
+        "paths": [
+          "integration_test/model_pill_test.dart",
+          "lib/ai_stream/mellonchat_channel_data.dart",
+          "lib/ai_stream/model_catalog.dart",
+          "lib/pages/chat/chat.dart"
+        ],
+        "symbols": [
+          "ChatController._setModelSilently",
+          "ModelCatalog",
+          "conversationKey",
+          "org.mellonchat.model_request"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "architecture.agent-projects"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "architecture.ai-streaming",
+          "architecture.legacy-subchats",
+          "observability.debug-logs",
+          "operations.case-agent-models"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/ai_stream/mellonchat_channel_data.dart",
+          "lib/ai_stream/model_catalog.dart",
+          "lib/pages/chat/chat.dart"
+        ],
+        "tests": [
+          "integration_test/model_pill_test.dart"
+        ],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "architecture.agent-projects",
+      "title": "Agent projects and independent conversations",
+      "kind": "architecture-contract",
+      "summary": "Owns the current Matrix space plus independent encrypted room model for new agent chats.",
+      "source": "docs/agent/nodes/architecture/agent-projects.md",
+      "match": {
+        "phrases": [
+          "agent project chat",
+          "create a new agent task",
+          "independent agent conversations",
+          "separate OpenClaw sessions"
+        ],
+        "paths": [
+          "docs/AGENT_PROJECTS_DESIGN.md",
+          "integration_test/agent_project_rooms_test.dart",
+          "lib/ai_stream/agent_project.dart",
+          "lib/pages/chat_list/agent_project_list_item.dart",
+          "test/agent_project_test.dart"
+        ],
+        "symbols": [
+          "AgentProjectIndex",
+          "agentConversationStateType",
+          "createAgentProjectConversation",
+          "isAgentConversationRoom"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "verification.web-e2e"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "ai.model-switching",
+          "architecture.legacy-subchats",
+          "architecture.matrix-free-v2"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/ai_stream/agent_project.dart",
+          "lib/pages/chat/chat.dart",
+          "lib/pages/chat_list/agent_project_list_item.dart",
+          "lib/pages/chat_list/chat_list_body.dart"
+        ],
+        "tests": [
+          "integration_test/agent_project_rooms_test.dart",
+          "test/agent_project_test.dart"
+        ],
+        "docs": [
+          "docs/AGENT_PROJECTS_DESIGN.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "architecture.ai-streaming",
+      "title": "AI streaming and response snapshots",
+      "kind": "protocol-contract",
+      "summary": "Owns AI stream metadata, visible response snapshot selection, tool lifecycle, and independent-room compatibility.",
+      "source": "docs/agent/nodes/architecture/ai-streaming.md",
+      "match": {
+        "phrases": [
+          "AI response streaming",
+          "render tool calls",
+          "stop button for agent response",
+          "streaming message snapshot"
+        ],
+        "paths": [
+          "docs/AI_STREAMING_PROTOCOL.md",
+          "lib/ai_stream/ai_message_wrapper.dart",
+          "lib/ai_stream/ai_stream_model.dart",
+          "lib/ai_stream/ai_streaming_indicator.dart",
+          "lib/ai_stream/ai_todo_list.dart",
+          "lib/ai_stream/mellon_response.dart",
+          "lib/ai_stream/streaming_gpt_markdown.dart",
+          "test/agent_subchat_test.dart"
+        ],
+        "symbols": [
+          "AIStreamContent",
+          "MellonResponseMeta",
+          "latestMellonResponseEvents",
+          "mellonResponseContentKey"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "verification.web-e2e"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "ai.model-switching",
+          "architecture.agent-projects",
+          "observability.debug-logs"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/ai_stream/ai_stream_model.dart",
+          "lib/ai_stream/mellon_response.dart",
+          "lib/ai_stream/streaming_gpt_markdown.dart"
+        ],
+        "tests": [
+          "test/agent_subchat_test.dart",
+          "test/ai_stream_model_test.dart"
+        ],
+        "docs": [
+          "docs/AI_STREAMING_PROTOCOL.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "architecture.legacy-subchats",
+      "title": "Legacy Matrix-thread subchats",
+      "kind": "compatibility-contract",
+      "summary": "Owns read-compatible legacy agent subchats, their local index, archive state, and explicit loading boundary.",
+      "source": "docs/agent/nodes/architecture/legacy-subchats.md",
+      "match": {
+        "phrases": [
+          "legacy agent thread",
+          "load previous chats",
+          "rename a subchat",
+          "thread subchat sidebar"
+        ],
+        "paths": [
+          "docs/AGENT_SUBCHATS_DESIGN.md",
+          "lib/ai_stream/agent_subchat.dart",
+          "lib/pages/chat_list/agent_room_list_item.dart",
+          "test/agent_subchat_test.dart"
+        ],
+        "symbols": [
+          "AgentSubchat",
+          "agentSubchatsRoomAccountDataKey",
+          "fetchServerAgentSubchats",
+          "isTitleManual"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [
+          "architecture.agent-projects"
+        ],
+        "derived_from": [],
+        "related": [
+          "ai.model-switching",
+          "performance.timeline-pagination"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/ai_stream/agent_subchat.dart",
+          "lib/pages/chat/chat.dart",
+          "lib/pages/chat_list/agent_project_list_item.dart",
+          "lib/pages/chat_list/agent_room_list_item.dart"
+        ],
+        "tests": [
+          "test/agent_subchat_test.dart",
+          "test/threaded_media_send_test.dart"
+        ],
+        "docs": [
+          "docs/AGENT_SUBCHATS_DESIGN.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "architecture.matrix-free-v2",
+      "title": "Matrix-free Mellon v2 boundary",
+      "kind": "architecture-contract",
+      "summary": "Owns the isolation, identity, transport, and execution-host constraints for the Matrix-free Mellon v2 implementation.",
+      "source": "docs/agent/nodes/architecture/matrix-free-v2.md",
+      "match": {
+        "phrases": [
+          "Cloudflare Access Mellon v2",
+          "Codex app server relay",
+          "Gmail guest v2",
+          "build Matrix-free Mellon",
+          "future Mellon v2",
+          "hide v2 reasoning summary",
+          "pair the v2 Codex host",
+          "real AI instead of fixture response",
+          "remove Matrix from Mellon",
+          "secure v2.mellon.chat",
+          "v2 attachment icon alignment",
+          "v2 composer model selector",
+          "v2 execution host project folder",
+          "v2 optimistic chat message",
+          "v2 page transition",
+          "v2 project folders and chats"
+        ],
+        "paths": [],
+        "symbols": [
+          "Codex app-server",
+          "MELLON_V2_CLOUDFLARE_ACCESS_AUD"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "verification.web-e2e"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "architecture.agent-projects",
+          "operations.case-agent-models",
+          "release.web-deployment"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [],
+        "tests": [],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "build.flutter-toolchain",
+      "title": "Repository Flutter toolchain",
+      "kind": "build-contract",
+      "summary": "Owns the repository-local FVM Flutter selection and platform build prerequisites.",
+      "source": "docs/agent/nodes/build/flutter-toolchain.md",
+      "match": {
+        "phrases": [
+          "Flutter SDK is missing",
+          "build Mellon Chat",
+          "run flutter analyze",
+          "use FVM Flutter"
+        ],
+        "paths": [
+          ".fvmrc",
+          ".github/workflows/versions.env",
+          "pubspec.yaml"
+        ],
+        "symbols": [
+          "FLUTTER_VERSION"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "development.flutter-conventions",
+          "release.android-play",
+          "release.ios-testflight",
+          "release.macos-app-store",
+          "release.web-deployment"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          ".fvmrc",
+          "pubspec.yaml"
+        ],
+        "tests": [],
+        "docs": [
+          ".github/workflows/versions.env"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "development.flutter-conventions",
+      "title": "Flutter code conventions",
+      "kind": "development-contract",
+      "summary": "Routes Flutter structure, controller/view separation, formatting, and analysis work to the repository's contribution rules.",
+      "source": "docs/agent/nodes/development/flutter-conventions.md",
+      "match": {
+        "phrases": [
+          "add a Flutter page",
+          "change Flutter UI",
+          "format Dart code",
+          "refactor controller and view"
+        ],
+        "paths": [
+          "CONTRIBUTING.md",
+          "analysis_options.yaml"
+        ],
+        "symbols": [
+          "StatefulWidget",
+          "StatelessWidget"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "build.flutter-toolchain",
+          "policy.context-graph"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/main.dart",
+          "lib/pages/**",
+          "lib/widgets/**"
+        ],
+        "tests": [
+          "test/**"
+        ],
+        "docs": [
+          "CONTRIBUTING.md",
+          "analysis_options.yaml"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "observability.debug-logs",
+      "title": "Sanitized debug-log loop",
+      "kind": "observability-contract",
+      "summary": "Owns Mellon Chat's non-blocking, privacy-safe browser diagnostics and local-only log-reading boundary.",
+      "source": "docs/agent/nodes/observability/debug-logs.md",
+      "match": {
+        "phrases": [
+          "inspect Mellon debug logs",
+          "reproduce with verbose logs",
+          "subchat routing logs",
+          "web debug log receiver"
+        ],
+        "paths": [
+          "deploy/dev-log-server*.mjs",
+          "deploy/nginx.conf",
+          "lib/utils/dev_log_sink.dart"
+        ],
+        "symbols": [
+          "DevLogSink",
+          "mellon.startup.app_build",
+          "mellon.subchat.send_ack"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "ai.model-switching",
+          "release.web-deployment",
+          "verification.web-e2e"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "deploy/dev-log-server.mjs",
+          "deploy/nginx.conf",
+          "lib/utils/dev_log_sink.dart"
+        ],
+        "tests": [
+          "deploy/dev-log-server.test.mjs",
+          "test/dev_log_sink_test.dart"
+        ],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "operations.case-agent-models",
+      "title": "CASE OpenClaw configuration",
+      "kind": "operations-contract",
+      "summary": "Owns safe, complete configuration upgrades and non-mutating verification for the OpenClaw CASE runtime.",
+      "source": "docs/agent/nodes/operations/case-agent-models.md",
+      "match": {
+        "phrases": [
+          "CASE configuration",
+          "CASE model override",
+          "case-agent",
+          "upgrade CASE"
+        ],
+        "paths": [],
+        "symbols": [
+          "CODEX_PROXY_MODELS",
+          "case-agent",
+          "modelOverride",
+          "providerOverride"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "ai.model-switching",
+          "architecture.matrix-free-v2"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [],
+        "tests": [],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "performance.timeline-pagination",
+      "title": "Timeline pagination and Android performance",
+      "kind": "performance-contract",
+      "summary": "Owns bounded encrypted-history loading, single-flight requests, and trustworthy Android hang diagnostics.",
+      "source": "docs/agent/nodes/performance/timeline-pagination.md",
+      "match": {
+        "phrases": [
+          "Android app freezes going back",
+          "load more chat history",
+          "timeline pagination is slow",
+          "trace a mobile CPU hang"
+        ],
+        "paths": [
+          "lib/pages/chat/chat.dart",
+          "lib/pages/chat/chat_event_list.dart",
+          "lib/utils/matrix_sdk_extensions/filtered_timeline_extension.dart"
+        ],
+        "symbols": [
+          "filterByVisibleInGui",
+          "historyRequestInFlight",
+          "requestHistory"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "verification.mobile-e2e"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "architecture.legacy-subchats",
+          "observability.debug-logs"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/pages/chat/chat.dart",
+          "lib/pages/chat/chat_event_list.dart",
+          "lib/utils/matrix_sdk_extensions/filtered_timeline_extension.dart"
+        ],
+        "tests": [
+          "integration_test/openclaw_mobile_smoke_test.dart",
+          "test/agent_project_test.dart"
+        ],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "policy.context-graph",
+      "title": "Repository context graph",
+      "kind": "policy-contract",
+      "summary": "Owns how durable agent guidance is retrieved, changed, indexed, and impact-reviewed.",
+      "source": "docs/agent/nodes/policy/context-graph.md",
+      "match": {
+        "phrases": [
+          "agent context graph",
+          "change agent guidance",
+          "consolidate agent context",
+          "remember a repository fact",
+          "update agent instructions"
+        ],
+        "paths": [
+          ".agents/skills/context-maintenance/**",
+          ".github/workflows/agent_context.yaml",
+          "AGENTS.md",
+          "docs/agent/**",
+          "scripts/agent_context*.mjs"
+        ],
+        "symbols": [
+          "buildImpact",
+          "buildPack",
+          "runCheck"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "skill:context-maintenance"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "development.flutter-conventions"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "scripts/agent_context.mjs"
+        ],
+        "tests": [
+          "scripts/agent_context_test.mjs"
+        ],
+        "docs": [
+          "AGENTS.md",
+          "docs/agent/audience-policy.json",
+          "docs/agent/context-cases.json"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "policy.git-workflow",
+      "title": "Main-only Git workflow",
+      "kind": "policy-contract",
+      "summary": "Owns the default requirement to perform Mellon Chat work directly in the primary checkout on main.",
+      "source": "docs/agent/nodes/policy/git-workflow.md",
+      "match": {
+        "phrases": [
+          "avoid Codex branches",
+          "do not use branches",
+          "do not use worktrees",
+          "main only git workflow",
+          "work directly on main"
+        ],
+        "paths": [],
+        "symbols": []
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "policy.context-graph",
+          "release.web-deployment"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [],
+        "tests": [],
+        "docs": [
+          "AGENTS.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "release.android-play",
+      "title": "Android Play release",
+      "kind": "release-contract",
+      "summary": "Owns Android SDK prerequisites, signed app-bundle identity, Play internal testing, and device opt-in verification.",
+      "source": "docs/agent/nodes/release/android-play.md",
+      "match": {
+        "phrases": [
+          "build Android app bundle",
+          "publish Play internal testing",
+          "release Mellon Chat for Android",
+          "upload AAB"
+        ],
+        "paths": [
+          "android/**",
+          "scripts/prepare-android-release.sh"
+        ],
+        "symbols": [
+          "ANDROID_SDK_ROOT",
+          "JAVA_HOME"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "build.flutter-toolchain",
+          "skill:mellon-release"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "verification.mobile-e2e"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "android/app/build.gradle.kts",
+          "scripts/prepare-android-release.sh"
+        ],
+        "tests": [
+          "integration_test/openclaw_mobile_smoke_test.dart"
+        ],
+        "docs": [
+          "android/fastlane/README.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "release.ios-testflight",
+      "title": "iOS TestFlight release",
+      "kind": "release-contract",
+      "summary": "Owns iOS build-number safety, IPA identity, Transporter delivery, and TestFlight group verification.",
+      "source": "docs/agent/nodes/release/ios-testflight.md",
+      "match": {
+        "phrases": [
+          "build iOS IPA",
+          "publish TestFlight",
+          "release Mellon Chat for iPhone",
+          "upload to App Store Connect"
+        ],
+        "paths": [
+          "ios/**",
+          "scripts/build-ios.sh",
+          "scripts/release-ios-testflight.sh"
+        ],
+        "symbols": [
+          "CFBundleShortVersionString",
+          "CFBundleVersion"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "build.flutter-toolchain",
+          "skill:mellon-release"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "release.macos-app-store"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "ios/Runner.xcodeproj/project.pbxproj",
+          "scripts/build-ios.sh",
+          "scripts/release-ios-testflight.sh"
+        ],
+        "tests": [],
+        "docs": [
+          "ios/fastlane/README.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "release.macos-app-store",
+      "title": "macOS App Store release",
+      "kind": "release-contract",
+      "summary": "Owns local macOS app builds and the signed archive/export path used for Transporter packages.",
+      "source": "docs/agent/nodes/release/macos-app-store.md",
+      "match": {
+        "phrases": [
+          "build Mellon Chat for Mac",
+          "create macOS pkg",
+          "release macOS app",
+          "upload Mac app with Transporter"
+        ],
+        "paths": [
+          "macos/**",
+          "scripts/build-macos.sh"
+        ],
+        "symbols": [
+          "DEVELOPMENT_TEAM",
+          "Mellon Chat.pkg"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "build.flutter-toolchain",
+          "skill:mellon-release"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "release.ios-testflight"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "macos/Runner.xcodeproj/project.pbxproj",
+          "scripts/build-macos.sh"
+        ],
+        "tests": [],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "release.web-deployment",
+      "title": "Web build and deployment",
+      "kind": "release-contract",
+      "summary": "Owns the release-style Mellon Chat web target, deployment boundary, and served-build identity checks.",
+      "source": "docs/agent/nodes/release/web-deployment.md",
+      "match": {
+        "phrases": [
+          "deploy Mellon Chat web",
+          "inspect the real web app",
+          "redeploy chat.mellon.chat",
+          "release web UI"
+        ],
+        "paths": [
+          "deploy/nginx.conf",
+          "deploy/redeploy-web.sh",
+          "deploy/run-web-container.sh",
+          "web/**"
+        ],
+        "symbols": [
+          "MELLON_BUILD_ID",
+          "mellon.startup.app_build"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "build.flutter-toolchain",
+          "skill:mellon-release",
+          "verification.web-e2e"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "observability.debug-logs"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "deploy/nginx.conf",
+          "deploy/redeploy-web.sh",
+          "deploy/run-web-container.sh",
+          "web/index.html"
+        ],
+        "tests": [
+          "deploy/dev-log-server.test.mjs"
+        ],
+        "docs": [
+          "pubspec.yaml"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "operational"
+    },
+    {
+      "id": "verification.matrix-device-safety",
+      "title": "Matrix device and login safety",
+      "kind": "verification-contract",
+      "summary": "Owns safe handling of Matrix device verification warnings, local login, and Keychain-backed test credentials.",
+      "source": "docs/agent/nodes/verification/matrix-device-safety.md",
+      "match": {
+        "phrases": [
+          "Matrix Keychain credentials",
+          "device is not verified warning",
+          "log into local Matrix",
+          "verify my Matrix device"
+        ],
+        "paths": [
+          "lib/pages/bootstrap/**",
+          "lib/pages/device_settings/**",
+          "lib/pages/sign_in/**"
+        ],
+        "symbols": [
+          "DeviceKeys.setVerified",
+          "deleteDevices",
+          "userDeviceKeys"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "verification.mobile-e2e",
+          "verification.web-e2e"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/pages/bootstrap/bootstrap_dialog.dart",
+          "lib/pages/device_settings/device_settings.dart",
+          "lib/pages/sign_in/sign_in_page.dart"
+        ],
+        "tests": [
+          "integration_test/app_test.dart"
+        ],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "verification.mobile-e2e",
+      "title": "Mobile simulator and device verification",
+      "kind": "verification-contract",
+      "summary": "Owns authenticated iOS/Android probes, reliable send assertions, and privacy-safe mobile evidence.",
+      "source": "docs/agent/nodes/verification/mobile-e2e.md",
+      "match": {
+        "phrases": [
+          "mobile smoke test",
+          "run Android emulator test",
+          "test Mellon Chat on iOS simulator",
+          "verify mobile message send"
+        ],
+        "paths": [
+          "integration_test/openclaw_mobile_smoke_test.dart",
+          "lib/utils/background_push.dart"
+        ],
+        "symbols": [
+          "E2E_DISABLE_NOTIFICATION_PERMISSION",
+          "openclaw_mobile_smoke_test"
+        ]
+      },
+      "edges": {
+        "requires": [],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "performance.timeline-pagination",
+          "release.android-play",
+          "verification.matrix-device-safety",
+          "verification.web-e2e"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "lib/utils/background_push.dart"
+        ],
+        "tests": [
+          "integration_test/openclaw_mobile_smoke_test.dart"
+        ],
+        "docs": []
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    },
+    {
+      "id": "verification.web-e2e",
+      "title": "Flutter web end-to-end evidence",
+      "kind": "verification-contract",
+      "summary": "Owns the autonomous real-browser verification gate and privacy-safe evidence handoff for Mellon Chat web changes.",
+      "source": "docs/agent/nodes/verification/web-e2e.md",
+      "match": {
+        "phrases": [
+          "prove the web fix",
+          "publish verification report",
+          "record a working web demo",
+          "test Mellon Chat in a browser"
+        ],
+        "paths": [
+          ".agents/skills/flutter-web-e2e-report/**",
+          "integration_test/**",
+          "test_driver/**"
+        ],
+        "symbols": [
+          "mellon.browser.build_info",
+          "mellon.startup.app_build"
+        ]
+      },
+      "edges": {
+        "requires": [
+          "skill:flutter-web-e2e-report"
+        ],
+        "governed_by": [],
+        "derived_from": [],
+        "related": [
+          "observability.debug-logs",
+          "verification.matrix-device-safety",
+          "verification.mobile-e2e"
+        ],
+        "tested_by": [],
+        "supersedes": [],
+        "conflicts_with": []
+      },
+      "evidence": {
+        "code": [
+          "deploy/nginx.conf",
+          "deploy/redeploy-web.sh",
+          "test_driver/integration_test.dart"
+        ],
+        "tests": [
+          "integration_test/**"
+        ],
+        "docs": [
+          ".agents/skills/flutter-web-e2e-report/SKILL.md"
+        ]
+      },
+      "audience": "repository-default",
+      "volatility": "durable"
+    }
+  ],
+  "skills": [
+    {
+      "id": "skill:context-maintenance",
+      "name": "context-maintenance",
+      "description": "Retrieve, add, update, validate, or consolidate this repository's context graph.",
+      "source": ".agents/skills/context-maintenance/SKILL.md",
+      "audience": "repository-default"
+    },
+    {
+      "id": "skill:flutter-web-e2e-report",
+      "name": "flutter-web-e2e-report",
+      "description": "Build, serve, exercise, and verify Mellon Chat's Flutter web application in a real browser, then publish one privacy-safe evidence report with exact build identifiers, assertions, logs, screenshots, and an H.264 video when safe. Use when asked to implement or verify a Flutter web change, diagnose a Mellon Chat browser issue, test the running app, prove a fix, record a working demo, or publish an E2E verification report.",
+      "source": ".agents/skills/flutter-web-e2e-report/SKILL.md",
+      "audience": "repository-default"
+    },
+    {
+      "id": "skill:mellon-release",
+      "name": "mellon-release",
+      "description": "Build, package, upload, and verify Mellon Chat web, iOS, Android, or macOS releases. Use for release artifacts, TestFlight, Play internal testing, Transporter, or the real web deployment.",
+      "source": ".agents/skills/mellon-release/SKILL.md",
+      "audience": "repository-default"
+    }
+  ]
+}

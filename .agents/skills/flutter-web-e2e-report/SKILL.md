@@ -11,10 +11,26 @@ Exercise the real Mellon Chat web application, prove the expected state, and giv
 
 Before changing or testing anything:
 
-1. Read the repository's complete `AGENTS.md`.
-2. Read `deploy/redeploy-web.sh`, `deploy/nginx.conf`, `deploy/dev-log-server.mjs`, `web/index.html`, `web/_headers`, `test_driver/integration_test.dart`, and the relevant file under `integration_test/`.
-3. Inspect the current Git status and preserve unrelated work.
-4. Inspect live containers, listeners, browser automation, and report services. Do not restart a sibling or human-facing server during the isolated loop.
+1. Read the root `AGENTS.md` router.
+2. Run path-aware context retrieval for the exact claim and likely files:
+
+   ```sh
+   node scripts/agent_context.mjs pack \
+     --query "<web surface>" \
+     --query "<operation or evidence>" \
+     --path <likely/repository/file>
+   ```
+
+3. Read every DIRECT source and its hard dependencies completely and use every
+   required skill. Treat CANDIDATE and RELATED branches as optional review
+   leads.
+4. Read `deploy/redeploy-web.sh`, `deploy/nginx.conf`,
+   `deploy/dev-log-server.mjs`, `web/index.html`, `web/_headers`,
+   `test_driver/integration_test.dart`, and the relevant file under
+   `integration_test/`.
+5. Inspect the current Git status and preserve unrelated work.
+6. Inspect live containers, listeners, browser automation, and report services.
+   Do not restart a sibling or human-facing server during the isolated loop.
 
 Use the repository-local FVM SDK:
 
