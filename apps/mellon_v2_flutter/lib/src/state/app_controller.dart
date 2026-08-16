@@ -364,12 +364,73 @@ class AppController extends ChangeNotifier {
   bool isThinking(String threadId) =>
       syncStatus == SyncStatus.connected && activeTurn(threadId) != null;
 
+  TimelineItem _appendOptimisticUserMessage({
+    required String threadId,
+    required String text,
+    required String clientMutationId,
+    required List<String> attachmentIds,
+    String turnId = '',
+  }) {
+    final list = itemsByConversation.putIfAbsent(threadId, () => []);
+    var nextSequence = 0;
+    for (final item in list) {
+      if (item.sequence >= nextSequence) nextSequence = item.sequence + 1;
+    }
+    final item = TimelineItem(
+      id: 'optimistic-$clientMutationId',
+      threadId: threadId,
+      turnId: turnId,
+      kind: ItemKind.userMessage,
+      createdAt: DateTime.now().toUtc(),
+      sequence: nextSequence,
+      data: {
+        'text': text,
+        'attachmentIds': attachmentIds,
+        'clientMutationId': clientMutationId,
+        'deliveryStatus': 'sending',
+      },
+    );
+    list.add(item);
+    _sortTimeline(list);
+    _record('message.optimistic_added', threadId: threadId, itemId: item.id);
+    notifyListeners();
+    return item;
+  }
+
+  void _updateOptimisticUserMessage({
+    required String threadId,
+    required String itemId,
+    required String deliveryStatus,
+    String? turnId,
+  }) {
+    final list = itemsByConversation[threadId];
+    if (list == null) return;
+    final index = list.indexWhere((item) => item.id == itemId);
+    if (index < 0) return;
+    final current = list[index];
+    list[index] = TimelineItem(
+      id: current.id,
+      threadId: current.threadId,
+      turnId: turnId ?? current.turnId,
+      kind: current.kind,
+      createdAt: current.createdAt,
+      sequence: current.sequence,
+      data: {...current.data, 'deliveryStatus': deliveryStatus},
+    );
+  }
+
   Future<void> sendPrompt(String threadId, String prompt) async {
     final text = prompt.trim();
     if (text.isEmpty || syncStatus != SyncStatus.connected) return;
     final attachments = pendingAttachments[threadId] ?? const [];
     final key =
         'flutter-${DateTime.now().microsecondsSinceEpoch}-${++_idCounter}';
+    final optimistic = _appendOptimisticUserMessage(
+      threadId: threadId,
+      text: text,
+      clientMutationId: key,
+      attachmentIds: attachments.map((item) => item.id).toList(),
+    );
     try {
       final turn = await client.startTurn(
         threadId: threadId,
@@ -378,11 +439,22 @@ class AppController extends ChangeNotifier {
         attachmentIds: attachments.map((item) => item.id).toList(),
       );
       turns[turn.id] = turn;
+      _updateOptimisticUserMessage(
+        threadId: threadId,
+        itemId: optimistic.id,
+        deliveryStatus: 'sending',
+        turnId: turn.id,
+      );
       pendingAttachments[threadId] = [];
       _record('turn.started', threadId: threadId, turnId: turn.id);
       notifyListeners();
       await pollNow();
     } on ApiException catch (error) {
+      _updateOptimisticUserMessage(
+        threadId: threadId,
+        itemId: optimistic.id,
+        deliveryStatus: 'failed',
+      );
       errorMessage = error.message;
       _record(
         'turn.start_failed',
@@ -397,6 +469,15 @@ class AppController extends ChangeNotifier {
     final turn = activeTurn(threadId);
     if (turn == null || text.trim().isEmpty) return;
     final attachments = pendingAttachments[threadId] ?? const [];
+    final key =
+        'flutter-steer-${DateTime.now().microsecondsSinceEpoch}-${++_idCounter}';
+    final optimistic = _appendOptimisticUserMessage(
+      threadId: threadId,
+      text: text.trim(),
+      clientMutationId: key,
+      attachmentIds: attachments.map((item) => item.id).toList(),
+      turnId: turn.id,
+    );
     try {
       await client.commandTurn(
         turn.id,
@@ -409,6 +490,11 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       await pollNow();
     } on ApiException catch (error) {
+      _updateOptimisticUserMessage(
+        threadId: threadId,
+        itemId: optimistic.id,
+        deliveryStatus: 'failed',
+      );
       errorMessage = error.message;
       _record(
         'turn.steer_failed',
@@ -871,7 +957,25 @@ class AppController extends ChangeNotifier {
           'data': data,
         });
         if (index < 0) {
-          list.add(item);
+          final optimisticIndex = item.kind == ItemKind.userMessage
+              ? list.indexWhere(
+                  (candidate) =>
+                      candidate.kind == ItemKind.userMessage &&
+                      candidate.data['deliveryStatus'] == 'sending' &&
+                      candidate.turnId == item.turnId,
+                )
+              : -1;
+          if (optimisticIndex < 0) {
+            list.add(item);
+          } else {
+            list[optimisticIndex] = item;
+            _record(
+              'message.optimistic_reconciled',
+              threadId: threadId,
+              turnId: item.turnId,
+              itemId: item.id,
+            );
+          }
         } else {
           if (event.kind == 'itemDelta') {
             final previous = list[index];

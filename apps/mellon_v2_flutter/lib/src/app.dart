@@ -23,6 +23,9 @@ class MellonApp extends StatefulWidget {
 class _MellonAppState extends State<MellonApp> {
   late final GoRouter _router;
 
+  NoTransitionPage<void> _page(GoRouterState state, Widget child) =>
+      NoTransitionPage<void>(key: state.pageKey, child: child);
+
   @override
   void initState() {
     super.initState();
@@ -51,50 +54,65 @@ class _MellonAppState extends State<MellonApp> {
         return null;
       },
       routes: [
-        GoRoute(path: '/boot', builder: (_, _) => const BootPage()),
+        GoRoute(
+          path: '/boot',
+          pageBuilder: (_, state) => _page(state, const BootPage()),
+        ),
         GoRoute(
           path: '/session-revoked',
-          builder: (_, _) => const RevokedSessionPage(),
+          pageBuilder: (_, state) => _page(state, const RevokedSessionPage()),
         ),
         GoRoute(
           path: '/sign-in',
-          builder: (_, _) => SignInPage(controller: widget.controller),
+          pageBuilder: (_, state) =>
+              _page(state, SignInPage(controller: widget.controller)),
         ),
         GoRoute(
           path: '/auth/callback',
-          builder: (_, state) => OAuthCallbackPage(
-            controller: widget.controller,
-            code: state.uri.queryParameters['code'],
-            state: state.uri.queryParameters['state'],
-            authorizationError: state.uri.queryParameters['error'],
+          pageBuilder: (_, state) => _page(
+            state,
+            OAuthCallbackPage(
+              controller: widget.controller,
+              code: state.uri.queryParameters['code'],
+              state: state.uri.queryParameters['state'],
+              authorizationError: state.uri.queryParameters['error'],
+            ),
           ),
         ),
         // Custom-scheme URIs such as mellon-v2://auth/callback expose
         // `/callback` as their path after the OS routes them into Flutter.
         GoRoute(
           path: '/callback',
-          builder: (_, state) => OAuthCallbackPage(
-            controller: widget.controller,
-            code: state.uri.queryParameters['code'],
-            state: state.uri.queryParameters['state'],
-            authorizationError: state.uri.queryParameters['error'],
+          pageBuilder: (_, state) => _page(
+            state,
+            OAuthCallbackPage(
+              controller: widget.controller,
+              code: state.uri.queryParameters['code'],
+              state: state.uri.queryParameters['state'],
+              authorizationError: state.uri.queryParameters['error'],
+            ),
           ),
         ),
         GoRoute(
           path: '/',
-          builder: (_, _) => WorkspacePage(controller: widget.controller),
+          pageBuilder: (_, state) =>
+              _page(state, WorkspacePage(controller: widget.controller)),
         ),
         GoRoute(
           path: '/projects/:projectId/chats/:threadId',
-          builder: (_, state) => WorkspacePage(
-            controller: widget.controller,
-            projectId: state.pathParameters['projectId'],
-            threadId: state.pathParameters['threadId'],
+          pageBuilder: (_, state) => _page(
+            state,
+            WorkspacePage(
+              controller: widget.controller,
+              projectId: state.pathParameters['projectId'],
+              threadId: state.pathParameters['threadId'],
+            ),
           ),
         ),
         GoRoute(
           path: '/settings/devices',
-          builder: (_, _) => DevicesPage(controller: widget.controller),
+          pageBuilder: (_, state) =>
+              _page(state, DevicesPage(controller: widget.controller)),
         ),
       ],
     );

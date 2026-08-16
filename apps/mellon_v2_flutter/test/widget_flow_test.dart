@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mellon_v2_flutter/src/api/control_plane_client.dart';
 import 'package:mellon_v2_flutter/src/api/fake_api_transport.dart';
 import 'package:mellon_v2_flutter/src/app.dart';
+import 'package:mellon_v2_flutter/src/models.dart';
 import 'package:mellon_v2_flutter/src/security/auth_attempt_store_memory.dart'
     as memory_auth;
 import 'package:mellon_v2_flutter/src/security/token_store_memory.dart';
@@ -13,12 +15,16 @@ void main() {
     WidgetTester tester, {
     String initialLocation = '/projects/project-orbit/chats/thread-release',
     bool autoComplete = false,
+    Duration turnStartDelay = Duration.zero,
   }) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final transport = FakeApiTransport(autoCompleteTurns: autoComplete);
+    final transport = FakeApiTransport(
+      autoCompleteTurns: autoComplete,
+      turnStartDelay: turnStartDelay,
+    );
     final controller = AppController(
       client: ControlPlaneClient(
         transport: transport,
@@ -37,6 +43,41 @@ void main() {
     await tester.pumpAndSettle();
     return (controller, transport);
   }
+
+  testWidgets('fake test account signs in without browser OAuth navigation', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final transport = FakeApiTransport();
+    final controller = AppController(
+      client: ControlPlaneClient(
+        transport: transport,
+        baseUri: Uri.parse('https://control.test'),
+        tokenStore: PlatformTokenStore(),
+        authAttemptStore: memory_auth.PlatformAuthAttemptStore(),
+      ),
+      syntheticAuthEnabled: true,
+      fakeApiEnabled: true,
+      pollInterval: const Duration(days: 1),
+    );
+    await controller.initialize();
+
+    await tester.pumpWidget(MellonApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('synthetic-sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(controller.signedIn, isTrue);
+    expect(find.byKey(const ValueKey('new-project')), findsOneWidget);
+    expect(
+      transport.requests.where((request) => request.path == '/oauth/authorize'),
+      hasLength(1),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('OAuth callback errors are terminal and never reflect details', (
     tester,
@@ -168,6 +209,10 @@ void main() {
 
       expect(find.textContaining('Touch targets'), findsOneWidget);
       expect(find.text('Check the release checklist.'), findsNothing);
+      final routedPages = tester
+          .widgetList<Navigator>(find.byType(Navigator))
+          .expand((navigator) => navigator.pages);
+      expect(routedPages.whereType<NoTransitionPage<void>>(), isNotEmpty);
       expect(
         transport.requests.where(
           (request) => request.path == '/v1/threads/thread-accessibility',
@@ -180,14 +225,131 @@ void main() {
   );
 
   testWidgets(
-    'project creation selects a registered workspace and host reassignment is not offered',
+    'Enter sends and the user message appears before the server responds',
+    (tester) async {
+      const message = 'Ship the optimistic composer fix';
+      const delay = Duration(seconds: 1);
+      final (controller, transport) = await pumpApp(
+        tester,
+        initialLocation: '/projects/project-orbit/chats/thread-accessibility',
+        turnStartDelay: delay,
+      );
+
+      await tester.enterText(find.byKey(const ValueKey('composer')), message);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+      final composer = tester.widget<TextField>(
+        find.byKey(const ValueKey('composer')),
+      );
+      expect(composer.controller!.text, isEmpty);
+      final optimistic = controller.itemsByConversation['thread-accessibility']!
+          .singleWhere((item) => item.text == message);
+      expect(optimistic.data['deliveryStatus'], 'sending');
+      expect(
+        transport.requests.where(
+          (request) =>
+              request.method == 'POST' &&
+              request.path == '/v1/threads/thread-accessibility/turns',
+        ),
+        hasLength(1),
+      );
+
+      await tester.pump(delay);
+      await tester.pump();
+      await tester.pump();
+      final delivered = controller.itemsByConversation['thread-accessibility']!
+          .where((item) => item.text == message)
+          .toList();
+      expect(delivered, hasLength(1));
+      expect(delivered.single.data['deliveryStatus'], isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('reasoning items remain in state but are hidden from chat', (
+    tester,
+  ) async {
+    final (controller, transport) = await pumpApp(
+      tester,
+      initialLocation: '/projects/project-orbit/chats/thread-accessibility',
+    );
+    transport.emitItem(
+      threadId: 'thread-accessibility',
+      turnId: 'reasoning-turn',
+      kind: 'reasoning',
+      data: {'summary': 'Private implementation summary'},
+    );
+    await controller.pollNow();
+    await tester.pump();
+
+    expect(
+      controller.itemsByConversation['thread-accessibility']!.where(
+        (item) => item.kind == ItemKind.reasoning,
+      ),
+      isNotEmpty,
+    );
+    expect(find.text('Reasoning summary'), findsNothing);
+    expect(find.text('Private implementation summary'), findsNothing);
+    expect(find.byType(ExpansionTile), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('composer toolbar centers controls and owns model selection', (
+    tester,
+  ) async {
+    final (controller, transport) = await pumpApp(
+      tester,
+      initialLocation: '/projects/project-orbit/chats/thread-accessibility',
+    );
+
+    final composerSurface = find.byKey(const ValueKey('composer-surface'));
+    final modelSelector = find.byKey(const ValueKey('composer-model-selector'));
+    expect(composerSurface, findsOneWidget);
+    expect(
+      find.descendant(of: composerSurface, matching: modelSelector),
+      findsOneWidget,
+    );
+    final toolbar = tester.widget<Row>(
+      find.byKey(const ValueKey('composer-toolbar')),
+    );
+    expect(toolbar.crossAxisAlignment, CrossAxisAlignment.center);
+
+    await tester.tap(modelSelector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('gpt-5.5'));
+    await tester.pumpAndSettle();
+
+    expect(controller.conversation('thread-accessibility')?.model, 'gpt-5.5');
+    final update = transport.requests.lastWhere(
+      (request) =>
+          request.path == '/v1/threads/thread-accessibility' &&
+          request.method == 'PATCH',
+    );
+    expect(update.body?['model'], 'gpt-5.5');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'project creation infers the execution host from the project folder',
     (tester) async {
       final (_, transport) = await pumpApp(tester);
       expect(find.byTooltip('Select host'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('new-project')));
       await tester.pumpAndSettle();
-      expect(find.text('Mobile release workspace'), findsOneWidget);
+      expect(find.text('Execution host'), findsNothing);
+      expect(find.text('Approved workspace'), findsNothing);
+      expect(find.text('Project folder'), findsOneWidget);
+      expect(find.textContaining('Mobile release workspace'), findsOneWidget);
+      expect(
+        find.text(
+          'Choose the folder Codex can use. It runs on the computer that owns this folder.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('project-host')), findsNothing);
       expect(find.byKey(const ValueKey('workspace-reference')), findsNothing);
       expect(find.byKey(const ValueKey('workspace-label')), findsNothing);
 
@@ -201,6 +363,7 @@ void main() {
       final projectRequest = transport.requests.lastWhere(
         (request) => request.path == '/v1/projects' && request.method == 'POST',
       );
+      expect(projectRequest.body?['hostId'], 'host-studio');
       expect(projectRequest.body?['workspaceId'], 'workspace-mobile-release');
       expect(projectRequest.body, isNot(contains('workspaceRef')));
       final threadRequest = transport.requests.lastWhere(

@@ -14,7 +14,7 @@ class TimelineCard extends StatelessWidget {
   Widget build(BuildContext context) => switch (item.kind) {
     ItemKind.userMessage => _MessageCard(item: item, user: true),
     ItemKind.assistantMessage => _MessageCard(item: item, user: false),
-    ItemKind.reasoning => _ReasoningCard(item: item),
+    ItemKind.reasoning => const SizedBox.shrink(),
     ItemKind.plan => _PlanCard(item: item),
     ItemKind.command => _CommandCard(item: item),
     ItemKind.tool => _ToolCard(item: item),
@@ -42,58 +42,49 @@ class _MessageCard extends StatelessWidget {
   final bool user;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: user ? 'Your message' : 'Assistant message',
-    child: Align(
-      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: user ? 620 : 780),
-        padding: user
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
-            : const EdgeInsets.symmetric(vertical: 5),
-        decoration: BoxDecoration(
-          color: user ? MellonColors.mint : Colors.transparent,
-          borderRadius: user ? BorderRadius.circular(18) : null,
-        ),
-        child: SelectableText(
-          item.text,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: MellonColors.ink),
-        ),
-      ),
-    ),
-  );
-}
-
-class _ReasoningCard extends StatelessWidget {
-  const _ReasoningCard({required this.item});
-
-  final TimelineItem item;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Reasoning summary',
-    child: Card(
-      color: MellonColors.mint.withValues(alpha: 0.62),
-      child: ExpansionTile(
-        leading: const Icon(Icons.psychology_alt_outlined),
-        title: const Text('Reasoning summary'),
-        subtitle: Text(item.text),
-        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              (item.data['detail'] ??
-                      'A concise progress summary is shown while private chain-of-thought remains protected.')
-                  .toString(),
-            ),
+  Widget build(BuildContext context) {
+    final failed = user && item.data['deliveryStatus'] == 'failed';
+    return Semantics(
+      label: user
+          ? failed
+                ? 'Your message. Not sent'
+                : 'Your message'
+          : 'Assistant message',
+      child: Align(
+        alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: user ? 620 : 780),
+          padding: user
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 10)
+              : const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(
+            color: user ? MellonColors.mint : Colors.transparent,
+            borderRadius: user ? BorderRadius.circular(18) : null,
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                item.text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: MellonColors.ink),
+              ),
+              if (failed) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'Not sent',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _PlanCard extends StatelessWidget {

@@ -11,11 +11,15 @@ import 'api_transport.dart';
 /// Deterministic in-process control plane used only by explicit demo builds and
 /// automated tests. It exercises the same versioned request surface as HTTP.
 class FakeApiTransport implements ApiTransport {
-  FakeApiTransport({this.autoCompleteTurns = true}) {
+  FakeApiTransport({
+    this.autoCompleteTurns = true,
+    this.turnStartDelay = Duration.zero,
+  }) {
     _seed();
   }
 
   final bool autoCompleteTurns;
+  final Duration turnStartDelay;
   final List<ApiRequest> requests = [];
   final List<Map<String, Object?>> _events = [];
   final Map<String, Map<String, Object?>> _projects = {};
@@ -466,6 +470,9 @@ class FakeApiTransport implements ApiTransport {
         segments[1] == 'threads' &&
         segments[3] == 'turns' &&
         request.method == 'POST') {
+      if (turnStartDelay > Duration.zero) {
+        await Future<void>.delayed(turnStartDelay);
+      }
       return _startTurn(segments[2], request);
     }
     if (segments.length == 4 &&

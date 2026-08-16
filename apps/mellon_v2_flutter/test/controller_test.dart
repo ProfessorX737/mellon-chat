@@ -120,6 +120,19 @@ void main() {
     },
   );
 
+  test('failed optimistic messages remain visible as not sent', () async {
+    await controller.openConversation('thread-accessibility');
+    transport.setOffline(true);
+
+    await controller.sendPrompt('thread-accessibility', 'Keep my draft');
+
+    final message = controller.itemsByConversation['thread-accessibility']!
+        .singleWhere((item) => item.text == 'Keep my draft');
+    expect(message.kind, ItemKind.userMessage);
+    expect(message.data['deliveryStatus'], 'failed');
+    expect(controller.errorMessage, isNotEmpty);
+  });
+
   test(
     'artifact event received while a chat is closed is recovered on reopen',
     () async {

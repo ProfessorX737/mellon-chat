@@ -206,6 +206,10 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   Future<void> _beginSignIn([String? syntheticAccount]) async {
+    if (syntheticAccount != null && widget.controller.fakeApiEnabled) {
+      await widget.controller.signInSynthetic(account: syntheticAccount);
+      return;
+    }
     final attempt = await widget.controller.beginAuthorization(
       syntheticAccount: syntheticAccount,
     );
@@ -694,23 +698,31 @@ class CreateProjectDialog extends StatefulWidget {
   State<CreateProjectDialog> createState() => _CreateProjectDialogState();
 }
 
+typedef _ProjectFolderSelection = ({String hostId, String workspaceId});
+
 class _CreateProjectDialogState extends State<CreateProjectDialog> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  String? _hostId;
-  String? _workspaceId;
-  bool _loadingWorkspaces = false;
+  _ProjectFolderSelection? _folder;
+  bool _loadingFolders = false;
   bool _saving = false;
   String? _error;
+
+  List<({MellonHost host, RegisteredWorkspace workspace})> get _folderOptions =>
+      [
+        for (final host in widget.controller.hosts)
+          if (!host.revoked && host.state != PresenceState.revoked)
+            for (final workspace in widget.controller.workspacesForHost(
+              host.id,
+            ))
+              (host: host, workspace: workspace),
+      ];
 
   @override
   void initState() {
     super.initState();
-    final available = widget.controller.hosts.where(
-      (host) => !host.revoked && host.state != PresenceState.revoked,
-    );
-    _hostId = available.isEmpty ? null : available.first.id;
-    if (_hostId != null) _refreshWorkspaces(_hostId!);
+    _selectFirstFolder();
+    _refreshFolders();
   }
 
   @override
@@ -719,32 +731,49 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
     super.dispose();
   }
 
-  Future<void> _refreshWorkspaces(String hostId) async {
+  void _selectFirstFolder() {
+    final options = _folderOptions;
+    _folder = options.isEmpty
+        ? null
+        : (
+            hostId: options.first.host.id,
+            workspaceId: options.first.workspace.id,
+          );
+  }
+
+  Future<void> _refreshFolders() async {
     setState(() {
-      _loadingWorkspaces = true;
-      _workspaceId = null;
+      _loadingFolders = true;
       _error = null;
     });
     try {
-      final workspaces = await widget.controller.refreshHostWorkspaces(hostId);
-      if (!mounted || _hostId != hostId) return;
+      await Future.wait([
+        for (final host in widget.controller.hosts)
+          if (!host.revoked && host.state != PresenceState.revoked)
+            widget.controller.refreshHostWorkspaces(host.id),
+      ]);
+      if (!mounted) return;
+      final options = _folderOptions;
+      final selectedStillExists = options.any(
+        (option) =>
+            option.host.id == _folder?.hostId &&
+            option.workspace.id == _folder?.workspaceId,
+      );
       setState(() {
-        _loadingWorkspaces = false;
-        _workspaceId = workspaces.isEmpty ? null : workspaces.first.id;
+        _loadingFolders = false;
+        if (!selectedStillExists) _selectFirstFolder();
       });
     } on Object {
-      if (!mounted || _hostId != hostId) return;
+      if (!mounted) return;
       setState(() {
-        _loadingWorkspaces = false;
-        _error = 'Approved workspaces could not be loaded.';
+        _loadingFolders = false;
+        _error = 'Project folders could not be loaded.';
       });
     }
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() ||
-        _hostId == null ||
-        _workspaceId == null) {
+    if (!_formKey.currentState!.validate() || _folder == null) {
       return;
     }
     setState(() {
@@ -753,8 +782,8 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
     });
     final project = await widget.controller.createProject(
       name: _name.text,
-      hostId: _hostId!,
-      workspaceId: _workspaceId!,
+      hostId: _folder!.hostId,
+      workspaceId: _folder!.workspaceId,
     );
     if (!mounted) return;
     if (project == null) {
@@ -788,48 +817,41 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
                   : null,
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              key: const ValueKey('project-host'),
-              initialValue: _hostId,
-              decoration: const InputDecoration(labelText: 'Execution host'),
-              items: [
-                for (final host in widget.controller.hosts)
-                  if (!host.revoked && host.state != PresenceState.revoked)
-                    DropdownMenuItem(value: host.id, child: Text(host.name)),
-              ],
-              onChanged: (value) {
-                if (value == null || value == _hostId) return;
-                setState(() => _hostId = value);
-                _refreshWorkspaces(value);
-              },
-              validator: (value) => value == null ? 'Select a host.' : null,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            DropdownButtonFormField<_ProjectFolderSelection>(
               key: const ValueKey('project-workspace'),
-              initialValue: _workspaceId,
-              decoration: InputDecoration(
-                labelText: 'Approved workspace',
-                helperText: _loadingWorkspaces
-                    ? 'Loading approved workspaces…'
-                    : 'Only the host-provided safe label and opaque ID are shown.',
-              ),
+              initialValue: _folder,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Project folder'),
               items: [
-                for (final workspace
-                    in _hostId == null
-                        ? const <RegisteredWorkspace>[]
-                        : widget.controller.workspacesForHost(_hostId!))
+                for (final option in _folderOptions)
                   DropdownMenuItem(
-                    value: workspace.id,
-                    child: Text(workspace.label),
+                    value: (
+                      hostId: option.host.id,
+                      workspaceId: option.workspace.id,
+                    ),
+                    child: Text(
+                      '${option.workspace.label} · ${option.host.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
-              onChanged: _loadingWorkspaces
+              onChanged: _loadingFolders
                   ? null
-                  : (value) => setState(() => _workspaceId = value),
+                  : (value) => setState(() => _folder = value),
               validator: (value) => value == null
-                  ? 'Register an approved workspace on this host first.'
+                  ? 'Approve a project folder on one of your computers first.'
                   : null,
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _loadingFolders
+                    ? 'Refreshing project folders…'
+                    : 'Choose the folder Codex can use. It runs on the computer that owns this folder.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -1067,11 +1089,22 @@ class _ConversationPageState extends State<ConversationPage> {
     final value = _composer.text.trim();
     if (value.isEmpty) return;
     _composer.clear();
+    final Future<void> submission;
     if (widget.controller.isThinking(widget.threadId)) {
-      await widget.controller.steer(widget.threadId, value);
+      submission = widget.controller.steer(widget.threadId, value);
     } else {
-      await widget.controller.sendPrompt(widget.threadId, value);
+      submission = widget.controller.sendPrompt(widget.threadId, value);
     }
+    _scrollToBottom();
+    await submission;
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
   }
 
   @override
@@ -1082,6 +1115,9 @@ class _ConversationPageState extends State<ConversationPage> {
       return const Center(child: Text('Conversation not found'));
     }
     final items = controller.itemsByConversation[widget.threadId];
+    final visibleItems = items
+        ?.where((item) => item.kind != ItemKind.reasoning)
+        .toList(growable: false);
     final thinking = controller.isThinking(widget.threadId);
     final pending = controller.pendingAttachments[widget.threadId] ?? const [];
     return Column(
@@ -1089,18 +1125,18 @@ class _ConversationPageState extends State<ConversationPage> {
         _ConversationHeader(controller: controller, conversation: conversation),
         const Divider(height: 1),
         Expanded(
-          child: items == null
+          child: visibleItems == null
               ? const Center(child: CircularProgressIndicator())
-              : items.isEmpty
+              : visibleItems.isEmpty
               ? _EmptyConversation(title: conversation.title)
               : ListView.separated(
                   key: ValueKey('timeline-${widget.threadId}'),
                   controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-                  itemCount: items.length + (thinking ? 1 : 0),
+                  itemCount: visibleItems.length + (thinking ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    if (index == items.length) {
+                    if (index == visibleItems.length) {
                       return Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 780),
@@ -1112,8 +1148,8 @@ class _ConversationPageState extends State<ConversationPage> {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 780),
                         child: TimelineCard(
-                          key: ValueKey(items[index].id),
-                          item: items[index],
+                          key: ValueKey(visibleItems[index].id),
+                          item: visibleItems[index],
                           controller: controller,
                         ),
                       ),
@@ -1187,16 +1223,6 @@ class _ConversationHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          _CompactSelector(
-            tooltip: 'Select model',
-            icon: Icons.auto_awesome_outlined,
-            value: conversation.model,
-            values: AppController.availableModels,
-            labels: const {'': 'Codex default'},
-            onChanged: (value) =>
-                controller.setConversationModel(conversation.id, value),
-          ),
         ],
       ),
     );
@@ -1211,6 +1237,8 @@ class _CompactSelector extends StatelessWidget {
     required this.values,
     required this.onChanged,
     this.labels = const {},
+    this.enabled = true,
+    super.key,
   });
   final String tooltip;
   final IconData icon;
@@ -1218,42 +1246,48 @@ class _CompactSelector extends StatelessWidget {
   final List<String> values;
   final Map<String, String> labels;
   final ValueChanged<String> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: tooltip,
+    enabled: enabled,
     onSelected: onChanged,
     itemBuilder: (_) => [
       for (final option in values)
         PopupMenuItem(value: option, child: Text(labels[option] ?? option)),
     ],
-    child: Semantics(
-      button: true,
-      label: '$tooltip. ${labels[value] ?? value}',
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: MellonColors.canvas,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 17),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 118),
-              child: Text(
-                labels[value] ?? value,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+    child: Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: '$tooltip. ${labels[value] ?? value}',
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: MellonColors.canvas,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 17),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 118),
+                child: Text(
+                  labels[value] ?? value,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
-            const Icon(Icons.arrow_drop_down, size: 16),
-          ],
+              const Icon(Icons.arrow_drop_down, size: 16),
+            ],
+          ),
         ),
       ),
     ),
@@ -1349,6 +1383,7 @@ class _Composer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unavailable = controller.syncStatus != SyncStatus.connected;
+    final conversation = controller.conversation(threadId);
     return Material(
       color: MellonColors.paper,
       child: Padding(
@@ -1362,6 +1397,7 @@ class _Composer extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 780),
             child: DecoratedBox(
+              key: const ValueKey('composer-surface'),
               decoration: BoxDecoration(
                 color: const Color(0xFFF4F4F4),
                 borderRadius: BorderRadius.circular(22),
@@ -1377,6 +1413,7 @@ class _Composer extends StatelessWidget {
                 ],
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (pending.isNotEmpty)
                     Padding(
@@ -1406,50 +1443,62 @@ class _Composer extends StatelessWidget {
                         ),
                       ),
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        key: const ValueKey('attachment-picker'),
-                        tooltip: 'Attach image or file',
-                        onPressed: unavailable ? null : onAttach,
-                        icon: const Icon(Icons.add, size: 21),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                    child: TextField(
+                      key: const ValueKey('composer'),
+                      controller: textController,
+                      enabled: !unavailable,
+                      minLines: 1,
+                      maxLines: 6,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => onSubmit(),
+                      decoration: InputDecoration(
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        hintText: unavailable
+                            ? 'Reconnect to continue'
+                            : thinking
+                            ? 'Steer the active turn…'
+                            : 'Message the agent…',
                       ),
-                      Expanded(
-                        child: TextField(
-                          key: const ValueKey('composer'),
-                          controller: textController,
-                          enabled: !unavailable,
-                          minLines: 1,
-                          maxLines: 6,
-                          textInputAction: TextInputAction.newline,
-                          decoration: InputDecoration(
-                            filled: false,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 12,
-                            ),
-                            hintText: unavailable
-                                ? 'Reconnect to continue'
-                                : thinking
-                                ? 'Steer the active turn…'
-                                : 'Message the agent…',
-                          ),
-                        ),
-                      ),
-                      if (thinking)
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 5, 4),
+                    child: Row(
+                      key: const ValueKey('composer-toolbar'),
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                         IconButton(
-                          key: const ValueKey('interrupt-turn'),
-                          tooltip: 'Interrupt turn',
-                          onPressed: () => controller.interrupt(threadId),
-                          icon: const Icon(Icons.stop_rounded, size: 19),
+                          key: const ValueKey('attachment-picker'),
+                          tooltip: 'Attach image or file',
+                          onPressed: unavailable ? null : onAttach,
+                          icon: const Icon(Icons.add, size: 21),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(2, 4, 5, 4),
-                        child: IconButton.filled(
+                        _CompactSelector(
+                          key: const ValueKey('composer-model-selector'),
+                          tooltip: 'Select model',
+                          icon: Icons.auto_awesome_outlined,
+                          value: conversation?.model ?? '',
+                          values: AppController.availableModels,
+                          labels: const {'': 'Codex default'},
+                          enabled: !unavailable && conversation != null,
+                          onChanged: (value) =>
+                              controller.setConversationModel(threadId, value),
+                        ),
+                        const Spacer(),
+                        if (thinking)
+                          IconButton(
+                            key: const ValueKey('interrupt-turn'),
+                            tooltip: 'Interrupt turn',
+                            onPressed: () => controller.interrupt(threadId),
+                            icon: const Icon(Icons.stop_rounded, size: 19),
+                          ),
+                        IconButton.filled(
                           key: const ValueKey('send-message'),
                           tooltip: thinking
                               ? 'Send steering message'
@@ -1460,8 +1509,8 @@ class _Composer extends StatelessWidget {
                             size: 19,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

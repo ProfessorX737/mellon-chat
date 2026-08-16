@@ -195,7 +195,7 @@ class ControlPlaneClient {
     String? deviceKind,
   }) async {
     const clientId = 'mellon-v2-test';
-    final redirectUri = Uri.parse('http://127.0.0.1/callback');
+    final redirectUri = baseUri.resolve('/auth/callback');
     final attempt = await beginAuthorization(
       clientId: clientId,
       redirectUri: redirectUri,
