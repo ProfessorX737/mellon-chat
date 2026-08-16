@@ -331,6 +331,75 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Cupertino conversation menu renames and permanently deletes', (
+    tester,
+  ) async {
+    final (controller, transport) = await pumpApp(tester);
+    expect(find.byType(PopupMenuButton<Object?>), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('conversation-actions-thread-release')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('menu-Rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('rename-conversation-field')),
+      'Launch readiness',
+    );
+    await tester.tap(find.byKey(const ValueKey('rename-conversation-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(
+      controller.conversation('thread-release')?.title,
+      'Launch readiness',
+    );
+    expect(find.text('Launch readiness'), findsWidgets);
+    final rename = transport.requests.lastWhere(
+      (request) =>
+          request.path == '/v1/threads/thread-release' &&
+          request.method == 'PATCH',
+    );
+    expect(rename.body?['title'], 'Launch readiness');
+
+    await tester.tap(
+      find.byKey(const ValueKey('conversation-actions-thread-release')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('menu-Delete permanently')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete conversation permanently?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('delete-conversation-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(controller.conversation('thread-release'), isNull);
+    expect(find.byKey(const ValueKey('nav-thread-release')), findsNothing);
+    expect(
+      transport.requests.any(
+        (request) =>
+            request.path == '/v1/threads/thread-release' &&
+            request.method == 'DELETE',
+      ),
+      isTrue,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a deletion from another device removes the open conversation', (
+    tester,
+  ) async {
+    final (controller, transport) = await pumpApp(tester);
+    transport.emitThreadDeleted('thread-release');
+    await controller.pollNow();
+    await tester.pumpAndSettle();
+
+    expect(controller.conversation('thread-release'), isNull);
+    expect(find.byKey(const ValueKey('nav-thread-release')), findsNothing);
+    expect(find.text('Choose a conversation'), findsOneWidget);
+    expect(find.text('Conversation not found'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'project creation infers the execution host from the project folder',
     (tester) async {
@@ -345,13 +414,24 @@ void main() {
       expect(find.textContaining('Mobile release workspace'), findsOneWidget);
       expect(
         find.text(
-          'Choose the folder Codex can use. It runs on the computer that owns this folder.',
+          '2 approved folders. Codex runs on the computer that owns the selected folder.',
         ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('add-project-folder-help')),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('project-host')), findsNothing);
       expect(find.byKey(const ValueKey('workspace-reference')), findsNothing);
       expect(find.byKey(const ValueKey('workspace-label')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('project-workspace')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('menu-Research workspace · Studio Mac')),
+      );
+      await tester.pumpAndSettle();
 
       await tester.enterText(
         find.byKey(const ValueKey('project-name')),
@@ -364,7 +444,7 @@ void main() {
         (request) => request.path == '/v1/projects' && request.method == 'POST',
       );
       expect(projectRequest.body?['hostId'], 'host-studio');
-      expect(projectRequest.body?['workspaceId'], 'workspace-mobile-release');
+      expect(projectRequest.body?['workspaceId'], 'workspace-research');
       expect(projectRequest.body, isNot(contains('workspaceRef')));
       final threadRequest = transport.requests.lastWhere(
         (request) =>

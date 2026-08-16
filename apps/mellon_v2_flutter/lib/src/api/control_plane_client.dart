@@ -314,6 +314,17 @@ class ControlPlaneClient {
     await _request('PATCH', '/v1/threads/$threadId', body: changes),
   );
 
+  Future<void> deleteConversation(String threadId) async {
+    final result = await _request('DELETE', '/v1/threads/$threadId');
+    if (result['deleted'] != true) {
+      throw const ApiException(
+        500,
+        'delete_not_confirmed',
+        'The conversation could not be permanently deleted.',
+      );
+    }
+  }
+
   Future<List<TimelineItem>> items(String threadId) async {
     final data = await _boundedState('/v1/threads/$threadId', const [
       'items',

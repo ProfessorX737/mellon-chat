@@ -423,6 +423,7 @@ impl HostBridge {
             }
             "resolveApproval" => self.respond_to_approval(command),
             "reconcileThread" | "thread.reconcile" => self.reconcile_thread(command),
+            "deleteThread" | "thread.delete" => self.delete_thread(command),
             kind if is_generic_remote_capability(kind, &command.payload) => Err(AgentError::new(
                 "forbidden_remote_capability",
                 "generic shell, filesystem, or JSON-RPC commands are not exposed remotely",
@@ -525,6 +526,39 @@ impl HostBridge {
             json!({"codexThreadId": codex_thread_id, "resumed": false}),
         )?;
         Ok(json!({"codexThreadId": codex_thread_id, "resumed": false}))
+    }
+
+    fn delete_thread(&mut self, command: &HostCommand) -> AgentResult<Value> {
+        let thread_id = command.required_thread_id()?.to_owned();
+        let mapped_codex_id = self
+            .state
+            .threads
+            .get(&thread_id)
+            .map(|mapping| mapping.codex_thread_id.clone());
+        let codex_thread_id = mapped_codex_id.or_else(|| {
+            command
+                .payload
+                .get("codexThreadId")
+                .and_then(Value::as_str)
+                .filter(|id| is_safe_identifier(id))
+                .map(str::to_owned)
+        });
+        if let Some(codex_thread_id) = codex_thread_id.as_deref() {
+            self.app_server
+                .request("thread/delete", json!({"threadId": codex_thread_id}))?;
+        }
+        self.state.threads.remove(&thread_id);
+        self.state
+            .pending_approvals
+            .retain(|_, approval| approval.thread_id != thread_id);
+        self.state
+            .pending_artifacts
+            .retain(|_, artifact| artifact.thread_id != thread_id);
+        self.state
+            .outbox
+            .retain(|event| event.thread_id.as_deref() != Some(thread_id.as_str()));
+        self.state_store.save(&self.state)?;
+        Ok(json!({"deleted": true}))
     }
 
     fn start_turn<T>(&mut self, command: &HostCommand, services: &mut T) -> AgentResult<Value>

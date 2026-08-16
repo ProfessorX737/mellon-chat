@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeHarness, login, provision } from './helpers.js';
+import { digest } from '../src/crypto.js';
+import { wireHostCommand } from '../src/wire.js';
 
 test('projects contain independent conversations with no parent timeline or query-thread model', (t) => {
   const cp = makeHarness(t).controlPlane;
@@ -17,6 +21,62 @@ test('projects contain independent conversations with no parent timeline or quer
   assert.deepEqual(cp.listTurns(setup.actor, second.id).map((turn) => turn.id), [secondTurn.turn.id]);
   assert.equal(cp.db.prepare('SELECT COUNT(*) AS count FROM turns WHERE thread_id = ?').get(first.id).count, 1);
   assert.equal(cp.db.prepare('SELECT COUNT(*) AS count FROM turns WHERE thread_id = ?').get(second.id).count, 1);
+});
+
+test('permanent conversation deletion cascades history and media and queues Codex cleanup', (t) => {
+  const harness = makeHarness(t);
+  const cp = harness.controlPlane;
+  const setup = provision(cp);
+  const thread = cp.createThread(setup.actor, setup.project.id, { title: 'Delete all of this' });
+  const bytes = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const attachment = cp.storeAttachment(setup.actor, {
+    projectId: setup.project.id,
+    threadId: thread.id,
+    mimeType: 'image/png',
+    expectedSha256: digest(bytes),
+    filename: 'delete-me.png',
+    bytes,
+  });
+  const storageKey = cp.db.prepare('SELECT storage_key FROM attachments WHERE id = ?')
+    .get(attachment.id).storage_key;
+  const turn = cp.createTurn(setup.actor, thread.id, {
+    prompt: 'This history must be deleted',
+    attachment_ids: [attachment.id],
+    idempotency_key: 'delete-history-turn',
+  }).turn;
+  assert.throws(() => cp.deleteThread(setup.actor, thread.id), { code: 'thread_active' });
+
+  cp.ingestHostEvents(setup.hostActor, [{
+    host_event_id: 'delete-thread-mapping',
+    type: 'thread.updated',
+    thread_id: thread.id,
+    codex_thread_id: 'codex-delete-me',
+  }, {
+    host_event_id: 'delete-turn-terminal',
+    type: 'turn.completed',
+    thread_id: thread.id,
+    turn_id: turn.id,
+  }]);
+  const result = cp.deleteThread(setup.actor, thread.id);
+  assert.deepEqual(result, { thread_id: thread.id, deleted: true });
+  assert.equal(cp.db.prepare('SELECT COUNT(*) AS count FROM threads WHERE id = ?').get(thread.id).count, 0);
+  assert.equal(cp.db.prepare('SELECT COUNT(*) AS count FROM turns WHERE thread_id = ?').get(thread.id).count, 0);
+  assert.equal(cp.db.prepare('SELECT COUNT(*) AS count FROM attachments WHERE thread_id = ?').get(thread.id).count, 0);
+  assert.equal(existsSync(join(harness.config.mediaRoot, storageKey)), false);
+
+  const deletedEvent = cp.replayEvents(setup.actor, { cursor: 0, limit: 100 }).events
+    .find((event) => event.type === 'thread.deleted');
+  assert.ok(deletedEvent);
+  assert.equal(deletedEvent.thread_id, null);
+  assert.equal(deletedEvent.payload.thread_id, thread.id);
+  const cleanup = cp.pollHostCommands(setup.hostActor, { limit: 100 }).commands
+    .find((command) => command.type === 'thread.delete');
+  assert.ok(cleanup);
+  assert.equal(cleanup.thread_id, null, 'cleanup must survive the thread foreign-key cascade');
+  assert.equal(cleanup.payload.codex_thread_id, 'codex-delete-me');
+  const wired = wireHostCommand(cleanup);
+  assert.equal(wired.kind, 'deleteThread');
+  assert.equal(wired.threadId, thread.id);
 });
 
 test('workspace references are opaque, host-scoped, encrypted, and never returned as local paths', (t) => {

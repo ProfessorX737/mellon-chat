@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:625d2ba7-5dbf-4c21-ac93-e53365d98963",
+  "serialNumber": "urn:uuid:c4b54bf1-66d1-4918-a47d-9de3af64d5c8",
   "version": 1,
   "metadata": {
     "component": {
@@ -1281,6 +1281,38 @@
         {
           "alg": "SHA-256",
           "content": "c8ea0233063ba03258fbcf2ca4d6dadfefe14f02fab57702265467a19f27fadf"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pub/cupertino_icons@1.0.8",
+      "group": "pub.dev",
+      "name": "cupertino_icons",
+      "version": "1.0.8",
+      "purl": "pkg:pub/cupertino_icons@1.0.8",
+      "properties": [
+        {
+          "name": "mellon:ecosystem",
+          "value": "dart"
+        },
+        {
+          "name": "mellon:dependencyScope",
+          "value": "direct main"
+        },
+        {
+          "name": "mellon:lockfile",
+          "value": "apps/mellon_v2_flutter/pubspec.lock"
+        },
+        {
+          "name": "mellon:source",
+          "value": "hosted"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba631d1c7f7bef6b729a622b7b752645a2d076dba9976925b8f25725a30e1ee6"
         }
       ]
     },

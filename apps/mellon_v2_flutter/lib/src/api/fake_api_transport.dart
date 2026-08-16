@@ -192,6 +192,19 @@ class FakeApiTransport implements ApiTransport {
     );
   }
 
+  void emitThreadDeleted(String threadId) {
+    final thread = _threads.remove(threadId);
+    if (thread == null) return;
+    _items.remove(threadId);
+    _artifacts.removeWhere((_, artifact) => artifact['threadId'] == threadId);
+    _emit(
+      kind: 'threadDeleted',
+      projectId: thread['projectId'] as String,
+      hostId: thread['hostId'] as String?,
+      payload: {'id': threadId, 'threadId': threadId},
+    );
+  }
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
@@ -463,6 +476,10 @@ class FakeApiTransport implements ApiTransport {
           payload: thread,
         );
         return _ok(thread);
+      }
+      if (request.method == 'DELETE') {
+        emitThreadDeleted(id);
+        return _ok({'threadId': id, 'deleted': true});
       }
     }
     if (segments.length == 4 &&

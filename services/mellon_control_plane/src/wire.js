@@ -131,6 +131,7 @@ const EVENT_KIND = {
   'project.updated': 'projectUpdated',
   'thread.created': 'threadCreated',
   'thread.updated': 'threadUpdated',
+  'thread.deleted': 'threadDeleted',
   'turn.queued': 'turnQueued',
   'turn.started': 'turnStarted',
   'turn.completed': 'turnStatusChanged',
@@ -193,6 +194,7 @@ const COMMAND_KIND = {
   'turn.interrupt': 'interruptTurn',
   'approval.decision': 'resolveApproval',
   'thread.reconcile': 'reconcileThread',
+  'thread.delete': 'deleteThread',
 };
 
 export function wireHostCommand(row) {
@@ -204,7 +206,7 @@ export function wireHostCommand(row) {
     kind,
     hostId: row.host_id,
     projectId: row.project_id,
-    threadId: row.thread_id,
+    threadId: row.thread_id || row.payload?.thread_id || row.payload?.threadId || null,
     turnId: row.turn_id,
     itemId: row.item_id || null,
     createdAt: iso(row.created_at),

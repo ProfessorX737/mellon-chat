@@ -211,7 +211,7 @@ class _DiffCard extends StatelessWidget {
     label: (item.data['path'] ?? 'Diff').toString(),
     accent: MellonColors.moss,
     trailing: Text(
-      '+${item.data['added'] ?? 0}  −${item.data['removed'] ?? 0}',
+      '+${item.data['added'] ?? 0}  -${item.data['removed'] ?? 0}',
       style: const TextStyle(
         color: MellonColors.moss,
         fontWeight: FontWeight.w800,
@@ -571,7 +571,7 @@ class _Meta extends StatelessWidget {
           text: '$label  ',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        TextSpan(text: (value ?? '—').toString()),
+        TextSpan(text: (value ?? '-').toString()),
       ],
     ),
     style: Theme.of(context).textTheme.bodySmall,

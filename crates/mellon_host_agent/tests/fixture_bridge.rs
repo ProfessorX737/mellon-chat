@@ -318,6 +318,52 @@ fn two_threads_are_independent_and_duplicate_start_is_idempotent() {
 }
 
 #[test]
+fn permanent_delete_removes_the_codex_thread_and_durable_host_mapping() {
+    let mut harness = Harness::new("delete-thread");
+    assert_eq!(
+        harness.start_turn(
+            "command-delete-start",
+            "thread-delete",
+            "turn-delete",
+            "finish before deletion"
+        ),
+        AckStatus::Succeeded
+    );
+    harness
+        .drain_until(|bridge| {
+            bridge.state().threads["thread-delete"]
+                .active_turn_id
+                .is_none()
+        })
+        .unwrap();
+    let codex_thread_id = harness.bridge.state().threads["thread-delete"]
+        .codex_thread_id
+        .clone();
+    let delete = harness.command(
+        "command-delete-thread",
+        "deleteThread",
+        "thread-delete",
+        None,
+        json!({"codexThreadId": codex_thread_id}),
+    );
+    let ack = harness
+        .bridge
+        .process_command_with_services(delete, &mut harness.services);
+    assert_eq!(ack.status, AckStatus::Succeeded);
+    assert!(!harness.bridge.state().threads.contains_key("thread-delete"));
+    assert!(
+        harness
+            .bridge
+            .state()
+            .outbox
+            .iter()
+            .all(|event| event.thread_id.as_deref() != Some("thread-delete"))
+    );
+    harness.reload_bridge().unwrap();
+    assert!(!harness.bridge.state().threads.contains_key("thread-delete"));
+}
+
+#[test]
 fn approval_targets_command_item_and_exact_host_binding() {
     let mut harness = Harness::new("approval");
     assert_eq!(

@@ -333,6 +333,67 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> renameConversation(String threadId, String title) async {
+    final normalized = title.trim();
+    if (normalized.isEmpty) return false;
+    try {
+      final updated = await client.updateConversation(threadId, {
+        'title': normalized,
+      });
+      _replaceConversation(updated);
+      errorMessage = null;
+      _record(
+        'thread.renamed',
+        projectId: updated.projectId,
+        threadId: threadId,
+      );
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      errorMessage = error.message;
+      _record(
+        'thread.rename_failed',
+        threadId: threadId,
+        errorCategory: error.category,
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteConversation(String threadId) async {
+    if (activeTurn(threadId) != null) {
+      errorMessage =
+          'Stop the active response before permanently deleting this conversation.';
+      notifyListeners();
+      return false;
+    }
+    final existing = conversation(threadId);
+    if (existing == null) return false;
+    try {
+      await client.deleteConversation(threadId);
+      _removeConversation(threadId);
+      errorMessage = null;
+      _record(
+        'thread.deleted',
+        projectId: existing.projectId,
+        threadId: threadId,
+      );
+      notifyListeners();
+      return true;
+    } on ApiException catch (error) {
+      errorMessage = error.message;
+      _record(
+        'thread.delete_failed',
+        projectId: existing.projectId,
+        threadId: threadId,
+        errorCategory: error.category,
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<void> setConversationModel(String threadId, String model) async {
     final updated = await client.updateConversation(threadId, {
       'model': model.isEmpty ? null : model,
@@ -352,6 +413,16 @@ class AppController extends ChangeNotifier {
     } else {
       list.insert(0, updated);
     }
+  }
+
+  void _removeConversation(String threadId) {
+    for (final conversations in conversationsByProject.values) {
+      conversations.removeWhere((conversation) => conversation.id == threadId);
+    }
+    itemsByConversation.remove(threadId);
+    _fullyHydratedThreads.remove(threadId);
+    pendingAttachments.remove(threadId);
+    turns.removeWhere((_, turn) => turn.threadId == threadId);
   }
 
   TurnSnapshot? activeTurn(String threadId) {
@@ -920,6 +991,12 @@ class AppController extends ChangeNotifier {
                     : null),
         });
         _replaceConversation(updated);
+      case 'threadDeleted':
+        final threadId =
+            (event.payload['id'] ?? event.payload['threadId'] ?? event.threadId)
+                ?.toString();
+        if (threadId == null || threadId.isEmpty) return;
+        _removeConversation(threadId);
       case 'item.upserted':
       case 'itemStarted':
       case 'itemDelta':

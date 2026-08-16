@@ -94,6 +94,15 @@ pub fn run_fixture_app_server() -> AgentResult<()> {
                     &json!({"id": id, "result": {"thread": thread_value(thread_id), "model": "fixture", "modelProvider": "fixture", "cwd": params.get("cwd").cloned().unwrap_or(json!("/fixture")), "approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": {"type": "workspaceWrite", "writableRoots": []}}}),
                 )?;
             }
+            "thread/delete" => {
+                require_initialized(&state, &mut writer, id.clone())?;
+                let thread_id = params
+                    .get("threadId")
+                    .and_then(Value::as_str)
+                    .unwrap_or("missing-thread");
+                state.active.remove(thread_id);
+                write_frame(&mut writer, &json!({"id": id, "result": {}}))?;
+            }
             "turn/start" => {
                 require_initialized(&state, &mut writer, id.clone())?;
                 let thread_id = params

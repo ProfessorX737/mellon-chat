@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart' as cupertino;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -460,7 +461,10 @@ class WorkspacePage extends StatelessWidget {
       selectedThreadId: threadId,
       closeAfterNavigation: !wide,
     );
-    final body = threadId == null || projectId == null
+    final body =
+        threadId == null ||
+            projectId == null ||
+            controller.conversation(threadId!) == null
         ? WorkspaceOverview(controller: controller)
         : ConversationPage(
             key: ValueKey(threadId),
@@ -519,6 +523,94 @@ class ProjectSidebar extends StatelessWidget {
   void _go(BuildContext context, String path) {
     if (closeAfterNavigation) Navigator.pop(context);
     context.go(path);
+  }
+
+  Future<void> _renameConversation(
+    BuildContext context,
+    Conversation conversation,
+  ) async {
+    final field = TextEditingController(text: conversation.title);
+    field.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: field.text.length,
+    );
+    final title = await cupertino.showCupertinoDialog<String>(
+      context: context,
+      builder: (dialogContext) => cupertino.CupertinoAlertDialog(
+        title: const Text('Rename conversation'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: cupertino.CupertinoTextField(
+            key: const ValueKey('rename-conversation-field'),
+            controller: field,
+            autofocus: true,
+            maxLength: 200,
+            onSubmitted: (value) => Navigator.pop(dialogContext, value),
+          ),
+        ),
+        actions: [
+          cupertino.CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          cupertino.CupertinoDialogAction(
+            key: const ValueKey('rename-conversation-confirm'),
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(dialogContext, field.text),
+            child: const Text('Rename'),
+          ),
+        ],
+      ),
+    );
+    field.dispose();
+    if (title == null || !context.mounted) return;
+    await controller.renameConversation(conversation.id, title);
+  }
+
+  Future<void> _deleteConversation(
+    BuildContext context,
+    Conversation conversation,
+  ) async {
+    final confirmed = await cupertino.showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => cupertino.CupertinoAlertDialog(
+        title: const Text('Delete conversation permanently?'),
+        content: Text(
+          '“${conversation.title}” and all of its messages and files will be deleted. This can’t be undone.',
+        ),
+        actions: [
+          cupertino.CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          cupertino.CupertinoDialogAction(
+            key: const ValueKey('delete-conversation-confirm'),
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await controller.deleteConversation(conversation.id);
+    if (deleted && context.mounted && conversation.id == selectedThreadId) {
+      _go(context, '/');
+    } else if (!deleted && context.mounted) {
+      await cupertino.showCupertinoDialog<void>(
+        context: context,
+        builder: (dialogContext) => cupertino.CupertinoAlertDialog(
+          title: const Text('Conversation wasn’t deleted'),
+          content: Text(controller.errorMessage ?? 'Please try again.'),
+          actions: [
+            cupertino.CupertinoDialogAction(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   @override
@@ -620,6 +712,10 @@ class ProjectSidebar extends StatelessWidget {
                           ),
                           onArchive: () =>
                               controller.archiveConversation(conversation.id),
+                          onRename: () =>
+                              _renameConversation(context, conversation),
+                          onDelete: () =>
+                              _deleteConversation(context, conversation),
                         ),
                       if (conversations.isEmpty)
                         Padding(
@@ -718,6 +814,16 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
               (host: host, workspace: workspace),
       ];
 
+  ({MellonHost host, RegisteredWorkspace workspace})? get _selectedFolder {
+    for (final option in _folderOptions) {
+      if (option.host.id == _folder?.hostId &&
+          option.workspace.id == _folder?.workspaceId) {
+        return option;
+      }
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -797,6 +903,23 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
     Navigator.pop(context, project);
   }
 
+  Future<void> _explainFolderSetup() => cupertino.showCupertinoDialog<void>(
+    context: context,
+    builder: (dialogContext) => cupertino.CupertinoAlertDialog(
+      title: const Text('Add another project folder'),
+      content: const Text(
+        'For security, folders are approved on the computer that runs Codex. Add the folder to that execution host, then return here and choose Refresh folders. Local paths are never sent to the web app.',
+      ),
+      actions: [
+        cupertino.CupertinoDialogAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Create project'),
@@ -817,31 +940,74 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
                   : null,
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<_ProjectFolderSelection>(
+            _CupertinoMenuButton<_ProjectFolderSelection>(
               key: const ValueKey('project-workspace'),
-              initialValue: _folder,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Project folder'),
-              items: [
+              tooltip: 'Choose project folder',
+              enabled: !_loadingFolders && _folderOptions.isNotEmpty,
+              entries: [
                 for (final option in _folderOptions)
-                  DropdownMenuItem(
+                  _CupertinoMenuEntry(
                     value: (
                       hostId: option.host.id,
                       workspaceId: option.workspace.id,
                     ),
-                    child: Text(
-                      '${option.workspace.label} · ${option.host.name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: '${option.workspace.label} · ${option.host.name}',
+                    icon: cupertino.CupertinoIcons.folder,
+                    selected:
+                        option.host.id == _folder?.hostId &&
+                        option.workspace.id == _folder?.workspaceId,
                   ),
               ],
-              onChanged: _loadingFolders
-                  ? null
-                  : (value) => setState(() => _folder = value),
-              validator: (value) => value == null
-                  ? 'Approve a project folder on one of your computers first.'
-                  : null,
+              onSelected: (value) => setState(() => _folder = value),
+              child: Opacity(
+                opacity: _loadingFolders ? 0.55 : 1,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 50),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MellonColors.canvas,
+                    border: Border.all(
+                      color: MellonColors.ink.withValues(alpha: 0.13),
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(cupertino.CupertinoIcons.folder, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Project folder',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                            Text(
+                              _selectedFolder == null
+                                  ? 'No approved folders'
+                                  : '${_selectedFolder!.workspace.label} · ${_selectedFolder!.host.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        cupertino.CupertinoIcons.chevron_down,
+                        size: 14,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 6),
             Align(
@@ -849,9 +1015,27 @@ class _CreateProjectDialogState extends State<CreateProjectDialog> {
               child: Text(
                 _loadingFolders
                     ? 'Refreshing project folders…'
-                    : 'Choose the folder Codex can use. It runs on the computer that owns this folder.',
+                    : '${_folderOptions.length} approved ${_folderOptions.length == 1 ? 'folder' : 'folders'}. Codex runs on the computer that owns the selected folder.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ),
+            Wrap(
+              spacing: 18,
+              runSpacing: 0,
+              children: [
+                cupertino.CupertinoButton(
+                  key: const ValueKey('refresh-project-folders'),
+                  padding: EdgeInsets.zero,
+                  onPressed: _loadingFolders ? null : _refreshFolders,
+                  child: const Text('Refresh folders'),
+                ),
+                cupertino.CupertinoButton(
+                  key: const ValueKey('add-project-folder-help'),
+                  padding: EdgeInsets.zero,
+                  onPressed: _explainFolderSetup,
+                  child: const Text('Add another folder…'),
+                ),
+              ],
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -890,12 +1074,16 @@ class _ConversationNavTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onArchive,
+    required this.onRename,
+    required this.onDelete,
   });
 
   final Conversation conversation;
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onArchive;
+  final VoidCallback onRename;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -929,12 +1117,43 @@ class _ConversationNavTile extends StatelessWidget {
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
-        trailing: PopupMenuButton<String>(
+        trailing: _CupertinoMenuButton<String>(
+          key: ValueKey('conversation-actions-${conversation.id}'),
           tooltip: 'Conversation actions',
-          onSelected: (_) => onArchive(),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'archive', child: Text('Archive')),
+          onSelected: (value) {
+            switch (value) {
+              case 'rename':
+                onRename();
+              case 'archive':
+                onArchive();
+              case 'delete':
+                onDelete();
+            }
+          },
+          entries: const [
+            _CupertinoMenuEntry(
+              value: 'rename',
+              label: 'Rename',
+              icon: cupertino.CupertinoIcons.pencil,
+            ),
+            _CupertinoMenuEntry(
+              value: 'archive',
+              label: 'Archive',
+              icon: cupertino.CupertinoIcons.archivebox,
+            ),
+            _CupertinoMenuEntry(
+              value: 'delete',
+              label: 'Delete permanently',
+              icon: cupertino.CupertinoIcons.delete,
+              destructive: true,
+            ),
           ],
+          child: const SizedBox.square(
+            dimension: 32,
+            child: Center(
+              child: Icon(cupertino.CupertinoIcons.ellipsis, size: 18),
+            ),
+          ),
         ),
       ),
     ),
@@ -1229,6 +1448,194 @@ class _ConversationHeader extends StatelessWidget {
   }
 }
 
+@immutable
+class _CupertinoMenuEntry<T> {
+  const _CupertinoMenuEntry({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.selected = false,
+    this.destructive = false,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final bool destructive;
+}
+
+class _CupertinoMenuButton<T> extends StatefulWidget {
+  const _CupertinoMenuButton({
+    required this.tooltip,
+    required this.entries,
+    required this.onSelected,
+    required this.child,
+    this.enabled = true,
+    super.key,
+  });
+
+  final String tooltip;
+  final List<_CupertinoMenuEntry<T>> entries;
+  final ValueChanged<T> onSelected;
+  final Widget child;
+  final bool enabled;
+
+  @override
+  State<_CupertinoMenuButton<T>> createState() =>
+      _CupertinoMenuButtonState<T>();
+}
+
+class _CupertinoMenuButtonState<T> extends State<_CupertinoMenuButton<T>> {
+  final _anchorKey = GlobalKey();
+  OverlayEntry? _overlayEntry;
+
+  void _closeMenu() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  void _toggleMenu() {
+    if (!widget.enabled || widget.entries.isEmpty) return;
+    if (_overlayEntry != null) {
+      _closeMenu();
+      return;
+    }
+    final anchor = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (anchor == null || overlayBox == null) return;
+    final origin = overlayBox.globalToLocal(anchor.localToGlobal(Offset.zero));
+    final anchorSize = anchor.size;
+    final viewport = overlayBox.size;
+    final menuWidth = anchorSize.width.clamp(210.0, 320.0);
+    final menuHeight = widget.entries.length * 44.0 + 12;
+    final left = (origin.dx + anchorSize.width - menuWidth).clamp(
+      8.0,
+      viewport.width - menuWidth - 8.0,
+    );
+    final below = origin.dy + anchorSize.height + 5;
+    final top = below + menuHeight <= viewport.height - 8
+        ? below
+        : (origin.dy - menuHeight - 5).clamp(8.0, viewport.height - 8.0);
+    _overlayEntry = OverlayEntry(
+      builder: (overlayContext) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _closeMenu,
+              child: const ColoredBox(color: Colors.transparent),
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: top,
+            width: menuWidth,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF9F9F9),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: MellonColors.ink.withValues(alpha: 0.12),
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x24000000),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final entry in widget.entries)
+                      SizedBox(
+                        height: 44,
+                        width: double.infinity,
+                        child: cupertino.CupertinoButton(
+                          key: ValueKey('menu-${entry.label}'),
+                          padding: const EdgeInsets.symmetric(horizontal: 13),
+                          alignment: Alignment.centerLeft,
+                          borderRadius: BorderRadius.zero,
+                          onPressed: () {
+                            _closeMenu();
+                            widget.onSelected(entry.value);
+                          },
+                          child: Row(
+                            children: [
+                              if (entry.icon != null) ...[
+                                Icon(
+                                  entry.icon,
+                                  size: 17,
+                                  color: entry.destructive
+                                      ? cupertino.CupertinoColors.systemRed
+                                      : MellonColors.ink,
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  entry.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: entry.destructive
+                                        ? cupertino.CupertinoColors.systemRed
+                                        : MellonColors.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              if (entry.selected)
+                                const Icon(
+                                  cupertino.CupertinoIcons.check_mark,
+                                  size: 15,
+                                  color: MellonColors.forest,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    overlay.insert(_overlayEntry!);
+  }
+
+  @override
+  void dispose() {
+    _closeMenu();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: widget.enabled,
+    label: widget.tooltip,
+    child: Tooltip(
+      message: widget.tooltip,
+      child: GestureDetector(
+        key: _anchorKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? _toggleMenu : null,
+        child: widget.child,
+      ),
+    ),
+  );
+}
+
 class _CompactSelector extends StatelessWidget {
   const _CompactSelector({
     required this.tooltip,
@@ -1249,13 +1656,17 @@ class _CompactSelector extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<String>(
+  Widget build(BuildContext context) => _CupertinoMenuButton<String>(
     tooltip: tooltip,
     enabled: enabled,
     onSelected: onChanged,
-    itemBuilder: (_) => [
+    entries: [
       for (final option in values)
-        PopupMenuItem(value: option, child: Text(labels[option] ?? option)),
+        _CupertinoMenuEntry(
+          value: option,
+          label: labels[option] ?? option,
+          selected: option == value,
+        ),
     ],
     child: Opacity(
       opacity: enabled ? 1 : 0.45,
@@ -1285,7 +1696,7 @@ class _CompactSelector extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(Icons.arrow_drop_down, size: 16),
+              const Icon(cupertino.CupertinoIcons.chevron_down, size: 12),
             ],
           ),
         ),

@@ -82,6 +82,7 @@
         "projectUpdated",
         "threadCreated",
         "threadUpdated",
+        "threadDeleted",
         "turnQueued",
         "turnStarted",
         "turnStatusChanged",
@@ -101,7 +102,8 @@
         "steerTurn",
         "interruptTurn",
         "resolveApproval",
-        "reconcileThread"
+        "reconcileThread",
+        "deleteThread"
       ]
     },
     "durableEvent": {
@@ -343,4 +345,3 @@
     }
   }
 }
-

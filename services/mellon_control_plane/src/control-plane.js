@@ -841,9 +841,40 @@ export class ControlPlane {
   deleteThread(actor, threadId) {
     this.requireRole(actor, 'controller');
     const existing = this.getThread(actor, threadId);
-    const count = this.db.prepare('SELECT COUNT(*) AS count FROM turns WHERE thread_id = ?').get(threadId).count;
-    invariant(count === 0, 409, 'thread_not_empty', 'Archive a conversation with turns instead of deleting it');
-    this.db.prepare('DELETE FROM threads WHERE id = ?').run(threadId);
+    const active = this.db.prepare(`
+      SELECT 1 FROM turns
+      WHERE thread_id = ? AND status IN ('queued', 'running', 'waitingForApproval')
+      LIMIT 1
+    `).get(threadId);
+    invariant(!active, 409, 'thread_active', 'Stop the active response before permanently deleting this conversation');
+    const storedMedia = this.db.prepare('SELECT storage_key FROM attachments WHERE thread_id = ?')
+      .all(threadId).map((row) => ({ storageKey: row.storage_key }));
+    transaction(this.db, () => {
+      // This command deliberately has no thread foreign key so the cleanup survives the
+      // cascade that removes the control-plane copy of the conversation.
+      this.#queueHostCommand({
+        hostId: existing.host_id,
+        userId: actor.userId,
+        deviceId: actor.deviceId,
+        projectId: existing.project_id,
+        commandType: 'thread.delete',
+        commandKey: `thread-delete:${threadId}`,
+        payload: {
+          thread_id: threadId,
+          codex_thread_id: existing.codex_thread_id,
+        },
+      });
+      this.db.prepare('DELETE FROM threads WHERE id = ?').run(threadId);
+      // The deleted ID stays in the encrypted payload while the nullable foreign key remains
+      // clear, allowing every enrolled device to remove its local copy without retaining the row.
+      this.#emitEvent({
+        userId: actor.userId,
+        projectId: existing.project_id,
+        eventType: 'thread.deleted',
+        payload: { id: existing.id, thread_id: existing.id },
+      });
+    });
+    for (const media of storedMedia) this.#removeMediaIfUnreferenced(media);
     return { thread_id: existing.id, deleted: true };
   }
 

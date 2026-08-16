@@ -271,12 +271,16 @@
           "real AI instead of fixture response",
           "remove Matrix from Mellon",
           "secure v2.mellon.chat",
+          "v2 Cupertino menu",
+          "v2 add project folder",
           "v2 attachment icon alignment",
           "v2 composer model selector",
           "v2 execution host project folder",
           "v2 optimistic chat message",
           "v2 page transition",
-          "v2 project folders and chats"
+          "v2 permanently delete conversation",
+          "v2 project folders and chats",
+          "v2 rename conversation"
         ],
         "paths": [
           "apps/mellon_v2_flutter/analysis_options.yaml",

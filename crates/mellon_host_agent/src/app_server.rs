@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 const ALLOWED_CLIENT_METHODS: &[&str] = &[
     "thread/start",
     "thread/resume",
+    "thread/delete",
     "turn/start",
     "turn/steer",
     "turn/interrupt",

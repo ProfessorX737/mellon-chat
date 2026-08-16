@@ -21,6 +21,10 @@
       "v2 optimistic chat message",
       "v2 composer model selector",
       "v2 attachment icon alignment",
+      "v2 rename conversation",
+      "v2 permanently delete conversation",
+      "v2 Cupertino menu",
+      "v2 add project folder",
       "hide v2 reasoning summary",
       "v2 page transition"
     ],
@@ -112,10 +116,22 @@ reuse of its human-facing web target.
 - A v2 project is the folder and execution-context boundary. Each child chat is
   independently addressable at `/projects/:projectId/chats/:threadId`, keeps
   its own history, and can be created from its project in the sidebar.
-- Project creation presents one approved project-folder choice. Each approved
-  folder is owned by an execution host, so the client derives the host from the
-  selected folder instead of asking the user to choose the same boundary
+- Project creation presents a compact chooser containing only project folders
+  already approved by an execution host. It shows the number available and can
+  refresh after host-side approval. The browser never browses or receives raw
+  host paths. Each approved folder owns its execution host, so the client
+  derives the host instead of asking the user to choose the same boundary
   twice; the control plane still validates and persists both opaque IDs.
+- Conversation actions expose rename, archive, and an explicitly confirmed
+  permanent delete from a compact Cupertino-style menu. Rename is a durable
+  thread update. Permanent delete refuses an active turn, then cascades the
+  authoritative history and encrypted media, emits a durable cross-device
+  deletion event without retaining the thread foreign key, and queues typed
+  host cleanup that survives the database cascade. The host removes the mapped
+  Codex thread and its durable local mapping when it processes that command.
+- Popup selection surfaces for conversation actions, model selection, and
+  approved project folders use the shared compact Cupertino-style menu rather
+  than Material popup or dropdown widgets.
 - Chat routes change without page-slide animation. Plain Enter submits the
   composer, and a submitted user message appears optimistically before network
   acknowledgement. Reconcile it with the authoritative user item without a
